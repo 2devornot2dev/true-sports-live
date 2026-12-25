@@ -1,9 +1,15 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { Clock } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import type { ArticleBlock, League } from "@/lib/true-articles";
+import {
+  getYouTubeEmbedUrl,
+  type EmbedPlatform,
+  type League,
+  type TiptapDoc,
+  type TiptapNode,
+} from "@/lib/true-articles";
 
 declare global {
   interface Window {
@@ -29,7 +35,7 @@ export interface RenderableTrueArticle {
   imageCaption: string | null;
   publishedAt: string | Date | null;
   createdAt: string | Date;
-  content: ArticleBlock[];
+  content: TiptapDoc;
   author: {
     id: string;
     name: string;
@@ -62,9 +68,7 @@ function normalizeXUrl(raw: string) {
   try {
     const url = new URL(raw);
     const host = url.hostname.replace(/^www\./, "");
-    if (host === "x.com") {
-      url.hostname = "twitter.com";
-    }
+    if (host === "x.com") url.hostname = "twitter.com";
     return url.toString();
   } catch {
     return raw;
@@ -76,13 +80,20 @@ function normalizeInstagramUrl(raw: string) {
     const url = new URL(raw);
     url.search = "";
     url.hash = "";
-    if (!url.pathname.endsWith("/")) {
-      url.pathname += "/";
-    }
+    if (!url.pathname.endsWith("/")) url.pathname += "/";
     return url.toString();
   } catch {
     return raw;
   }
+}
+
+function isSafeHref(href: string) {
+  return (
+    href.startsWith("https://") ||
+    href.startsWith("http://") ||
+    href.startsWith("mailto:") ||
+    href.startsWith("/")
+  );
 }
 
 function XEmbed({ url }: { url: string }) {
@@ -131,6 +142,187 @@ function InstagramEmbed({ url }: { url: string }) {
   );
 }
 
+function YouTubeEmbed({ url }: { url: string }) {
+  const embedUrl = getYouTubeEmbedUrl(url);
+  if (!embedUrl) return null;
+
+  return (
+    <div className="my-8 aspect-video overflow-hidden rounded-xl border border-zinc-800 bg-black">
+      <iframe
+        src={embedUrl}
+        title="YouTube video"
+        className="h-full w-full"
+        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+        allowFullScreen
+      />
+    </div>
+  );
+}
+
+function renderInline(nodes: TiptapNode[] | undefined, keyPrefix: string) {
+  if (!nodes) return null;
+  return nodes.map((node, i) => {
+    const key = `${keyPrefix}-${i}`;
+
+    if (node.type === "hardBreak") {
+      return <br key={key} />;
+    }
+
+    if (node.type !== "text") {
+      return null;
+    }
+
+    let content: ReactNode = node.text ?? "";
+    const marks = node.marks ?? [];
+
+    for (const mark of marks) {
+      if (mark.type === "bold") {
+        content = <strong className="font-bold">{content}</strong>;
+      } else if (mark.type === "italic") {
+        content = <em className="italic">{content}</em>;
+      } else if (mark.type === "strike") {
+        content = <s className="line-through">{content}</s>;
+      } else if (mark.type === "code") {
+        content = (
+          <code className="rounded bg-muted px-1.5 py-0.5 text-sm">
+            {content}
+          </code>
+        );
+      } else if (mark.type === "link") {
+        const href = String(mark.attrs?.href ?? "");
+        if (isSafeHref(href)) {
+          content = (
+            <a
+              href={href}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-blue-400 underline underline-offset-2 hover:text-blue-300"
+            >
+              {content}
+            </a>
+          );
+        }
+      }
+    }
+
+    return <span key={key}>{content}</span>;
+  });
+}
+
+function renderNodes(
+  nodes: TiptapNode[] | undefined,
+  keyPrefix = "n"
+): ReactNode {
+  if (!nodes) return null;
+
+  return nodes.map((node, i) => {
+    const key = `${keyPrefix}-${i}`;
+
+    switch (node.type) {
+      case "paragraph":
+        if (!node.content || node.content.length === 0) return null;
+        return (
+          <p key={key} className="leading-8">
+            {renderInline(node.content, key)}
+          </p>
+        );
+
+      case "heading": {
+        const level = Number(node.attrs?.level ?? 2);
+        const children = renderInline(node.content, key);
+        if (level === 3) {
+          return (
+            <h3
+              key={key}
+              className="pt-3 text-xl font-semibold tracking-tight leading-snug"
+            >
+              {children}
+            </h3>
+          );
+        }
+        return (
+          <h2
+            key={key}
+            className="pt-4 text-2xl font-bold tracking-tight leading-snug"
+          >
+            {children}
+          </h2>
+        );
+      }
+
+      case "bulletList":
+        return (
+          <ul key={key} className="list-disc space-y-2 pl-6">
+            {renderNodes(node.content, key)}
+          </ul>
+        );
+
+      case "orderedList":
+        return (
+          <ol key={key} className="list-decimal space-y-2 pl-6">
+            {renderNodes(node.content, key)}
+          </ol>
+        );
+
+      case "listItem":
+        return <li key={key}>{renderNodes(node.content, key)}</li>;
+
+      case "blockquote":
+        return (
+          <blockquote
+            key={key}
+            className="my-6 border-l-4 border-primary pl-5 py-1 italic text-lg"
+          >
+            {renderNodes(node.content, key)}
+          </blockquote>
+        );
+
+      case "horizontalRule":
+        return <hr key={key} className="my-8 border-border" />;
+
+      case "articleImage": {
+        const src = String(node.attrs?.src ?? "").trim();
+        const alt = String(node.attrs?.alt ?? "").trim();
+        const caption = String(node.attrs?.caption ?? "").trim();
+        const credit = String(node.attrs?.credit ?? "").trim();
+        if (!src) return null;
+
+        return (
+          <figure key={key} className="my-8">
+            <img
+              src={src}
+              alt={alt || caption || ""}
+              className="w-full rounded-xl object-cover"
+            />
+            {(caption || credit) && (
+              <figcaption className="mt-2 text-xs text-muted-foreground">
+                {caption}
+                {caption && credit ? " · " : ""}
+                {credit ? `Photo: ${credit}` : ""}
+              </figcaption>
+            )}
+          </figure>
+        );
+      }
+
+      case "socialEmbed": {
+        const platform = String(node.attrs?.platform ?? "x") as EmbedPlatform;
+        const url = String(node.attrs?.url ?? "").trim();
+        if (!url) return null;
+
+        if (platform === "x") return <XEmbed key={key} url={url} />;
+        if (platform === "instagram")
+          return <InstagramEmbed key={key} url={url} />;
+        if (platform === "youtube") return <YouTubeEmbed key={key} url={url} />;
+        return null;
+      }
+
+      default:
+        return null;
+    }
+  });
+}
+
 function formatDate(value: string | Date) {
   return new Intl.DateTimeFormat("en-US", {
     month: "long",
@@ -146,10 +338,10 @@ export function TrueArticleRenderer({
   article: RenderableTrueArticle;
 }) {
   const displayDate = formatDate(article.publishedAt ?? article.createdAt);
+  const contentNodes = article.content?.content ?? [];
 
   return (
     <article className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
-      {/* Header */}
       <header className="space-y-4">
         <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
           <Badge variant="secondary" className="font-semibold">
@@ -170,7 +362,6 @@ export function TrueArticleRenderer({
           {article.excerpt}
         </p>
 
-        {/* Author */}
         <div className="flex items-center gap-2.5 pt-2">
           {article.author.image ? (
             <img
@@ -187,7 +378,6 @@ export function TrueArticleRenderer({
         </div>
       </header>
 
-      {/* Main / Cover Image */}
       {article.image && (
         <figure className="my-8">
           <img
@@ -203,83 +393,8 @@ export function TrueArticleRenderer({
         </figure>
       )}
 
-      {/* Body blocks */}
-      <div className="space-y-6 text-[17px] leading-8">
-        {article.content.map((block) => {
-          switch (block.type) {
-            case "heading": {
-              if (!block.text.trim()) return null;
-              return block.level === 2 ? (
-                <h2
-                  key={block.id}
-                  className="pt-4 text-2xl font-bold tracking-tight leading-snug"
-                >
-                  {block.text}
-                </h2>
-              ) : (
-                <h3
-                  key={block.id}
-                  className="pt-3 text-xl font-semibold tracking-tight leading-snug"
-                >
-                  {block.text}
-                </h3>
-              );
-            }
-
-            case "paragraph": {
-              if (!block.text.trim()) return null;
-              return (
-                <p key={block.id} className="whitespace-pre-line">
-                  {block.text}
-                </p>
-              );
-            }
-
-            case "quote": {
-              if (!block.text.trim()) return null;
-              return (
-                <blockquote
-                  key={block.id}
-                  className="my-6 border-l-4 border-primary pl-5 py-1 italic text-lg"
-                >
-                  <p>{block.text}</p>
-                  {block.attribution && (
-                    <footer className="mt-2 text-sm not-italic text-muted-foreground">
-                      — {block.attribution}
-                    </footer>
-                  )}
-                </blockquote>
-              );
-            }
-
-            case "image": {
-              if (!block.url.trim()) return null;
-              return (
-                <figure key={block.id} className="my-8">
-                  <img
-                    src={block.url}
-                    alt={block.alt || block.caption || ""}
-                    className="w-full rounded-xl object-cover"
-                  />
-                  {block.caption && (
-                    <figcaption className="mt-2 text-xs text-muted-foreground">
-                      {block.caption}
-                    </figcaption>
-                  )}
-                </figure>
-              );
-            }
-
-            case "embed": {
-              if (!block.url.trim()) return null;
-              return block.platform === "x" ? (
-                <XEmbed key={block.id} url={block.url} />
-              ) : (
-                <InstagramEmbed key={block.id} url={block.url} />
-              );
-            }
-          }
-        })}
+      <div className="space-y-5 text-[17px]">
+        {renderNodes(contentNodes)}
       </div>
     </article>
   );
