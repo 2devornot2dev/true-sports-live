@@ -1,112 +1,273 @@
-export type League = "NBA" | "NFL" | "MLB" | "SOCCER" | "NHL";
+"use server";
 
-export interface TiptapMark {
-  type: string;
-  attrs?: Record<string, unknown>;
-}
+import { revalidatePath } from "next/cache";
+import { prisma } from "@/lib/prisma";
+import type { Prisma } from "@/lib/generated/prisma/client";
+import { getSession } from "@/lib/auth-session";
+import {
+  calculateReadMinutes,
+  isImageSrc,
+  isValidEmbedUrl,
+  slugify,
+  type EmbedPlatform,
+  type League,
+  type TiptapDoc,
+  type TiptapNode,
+  type TrueArticlePayload,
+} from "@/lib/true-articles";
 
-export interface TiptapNode {
-  type: string;
-  attrs?: Record<string, unknown>;
-  content?: TiptapNode[];
-  marks?: TiptapMark[];
-  text?: string;
-}
+type ActionResult =
+  | { ok: true; id: string; slug: string }
+  | { ok: false; error: string };
 
-export interface TiptapDoc {
-  type: "doc";
-  content: TiptapNode[];
-}
+const VALID_LEAGUES = new Set<League>(["NBA", "NFL", "MLB", "SOCCER", "NHL"]);
 
-export const EMPTY_DOC: TiptapDoc = {
-  type: "doc",
-  content: [{ type: "paragraph" }],
-};
-
-export type EmbedPlatform = "x" | "instagram" | "youtube";
-
-export type TrueArticlePayload = {
-  title: string;
-  slug: string;
-  league: League;
-  excerpt: string;
-  image: string | null;
-  imageCaption: string | null;
-  content: TiptapDoc;
-  status: "DRAFT" | "PUBLISHED";
-  readMinutes: number;
-  featured: boolean;
-};
-
-export function slugify(value: string) {
-  return value
-    .toLowerCase()
-    .trim()
-    .replace(/[^a-z0-9\s-]/g, "")
-    .replace(/\s+/g, "-")
-    .replace(/-+/g, "-");
-}
-
-function extractText(node: TiptapNode): string {
-  if (node.text) return node.text;
-  if (!node.content) return "";
-  return node.content.map(extractText).join(" ");
-}
-
-export function calculateReadMinutes(doc: TiptapDoc | null | undefined) {
-  if (!doc || !Array.isArray(doc.content)) return 1;
-  const text = extractText(doc);
-  const words = text.trim().split(/\s+/).filter(Boolean).length;
-  return Math.max(1, Math.ceil(words / 200));
-}
-
-export function isHttpUrl(value: string) {
-  try {
-    const url = new URL(value);
-    return url.protocol === "http:" || url.protocol === "https:";
-  } catch {
-    return false;
-  }
-}
-
-export function isImageSrc(value: string) {
-  return isHttpUrl(value) || /^data:image\/[a-zA-Z0-9+.-]+;base64,/.test(value);
-}
-
-export function isValidEmbedUrl(platform: EmbedPlatform, value: string) {
-  if (!isHttpUrl(value)) return false;
-  const host = new URL(value).hostname.replace(/^www\./, "").replace(/^m\./, "");
-  if (platform === "x") {
-    return host === "x.com" || host === "twitter.com";
-  }
-  if (platform === "instagram") {
-    return host === "instagram.com";
-  }
-  return host === "youtube.com" || host === "youtu.be";
-}
-
-export function getYouTubeEmbedUrl(raw: string): string | null {
-  try {
-    const url = new URL(raw);
-    const host = url.hostname.replace(/^www\./, "").replace(/^m\./, "");
-    let id: string | null = null;
-
-    if (host === "youtu.be") {
-      id = url.pathname.slice(1).split("/")[0] || null;
-    } else if (host === "youtube.com") {
-      if (url.pathname === "/watch") {
-        id = url.searchParams.get("v");
-      } else if (
-        url.pathname.startsWith("/embed/") ||
-        url.pathname.startsWith("/shorts/") ||
-        url.pathname.startsWith("/live/")
-      ) {
-        id = url.pathname.split("/")[2] || null;
+function validateNodes(nodes: TiptapNode[]): string | null {
+  for (const node of nodes) {
+    if (node.type === "articleImage") {
+      const src = String(node.attrs?.src ?? "").trim();
+      if (src && !isImageSrc(src)) {
+        return "One of your inline image URLs is invalid.";
       }
     }
 
-    return id ? `https://www.youtube-nocookie.com/embed/${id}` : null;
-  } catch {
+    if (node.type === "socialEmbed") {
+      const platform = String(node.attrs?.platform ?? "x") as EmbedPlatform;
+      const url = String(node.attrs?.url ?? "").trim();
+      if (url && !isValidEmbedUrl(platform, url)) {
+        return `Invalid ${platform} embed URL.`;
+      }
+    }
+
+    if (Array.isArray(node.content)) {
+      const childError = validateNodes(node.content);
+      if (childError) return childError;
+    }
+  }
+  return null;
+}
+
+function validatePayload(payload: TrueArticlePayload): string | null {
+  const title = payload.title?.trim();
+  const slug = slugify(payload.slug ?? "");
+  const excerpt = payload.excerpt?.trim();
+
+  if (!title) return "Title is required.";
+  if (!slug) return "Slug is required.";
+  if (!excerpt) return "Excerpt is required.";
+  if (!VALID_LEAGUES.has(payload.league)) return "Invalid league.";
+  if (
+    !payload.content ||
+    payload.content.type !== "doc" ||
+    !Array.isArray(payload.content.content)
+  ) {
+    return "Invalid article content.";
+  }
+
+  if (payload.image && !isImageSrc(payload.image)) {
+    return "Cover image is invalid.";
+  }
+
+  if (payload.status === "PUBLISHED" && !payload.image?.trim()) {
+    return "A cover image is required before publishing.";
+  }
+
+  return validateNodes(payload.content.content);
+}
+
+async function requireAdmin() {
+  const session = await getSession();
+  if (!session || session.user.role !== "ADMIN" || session.user.banned) {
     return null;
+  }
+  return session.user;
+}
+
+function isUniqueConstraintError(err: unknown) {
+  return (
+    typeof err === "object" &&
+    err !== null &&
+    "code" in err &&
+    (err as { code?: string }).code === "P2002"
+  );
+}
+
+export async function getPublishedTrueArticles(limit = 2) {
+  return prisma.trueArticle.findMany({
+    where: { status: "PUBLISHED" },
+    orderBy: [
+      { featured: "desc" },
+      { publishedAt: "desc" },
+      { createdAt: "desc" },
+    ],
+    take: limit,
+    select: {
+      id: true,
+      slug: true,
+      title: true,
+      league: true,
+      image: true,
+      readMinutes: true,
+      publishedAt: true,
+      createdAt: true,
+      author: {
+        select: { name: true },
+      },
+    },
+  });
+}
+
+export async function getTrueArticles() {
+  const user = await requireAdmin();
+  if (!user) return [];
+
+  return prisma.trueArticle.findMany({
+    orderBy: { updatedAt: "desc" },
+    select: {
+      id: true,
+      slug: true,
+      league: true,
+      title: true,
+      excerpt: true,
+      status: true,
+      featured: true,
+      readMinutes: true,
+      image: true,
+      createdAt: true,
+      updatedAt: true,
+      publishedAt: true,
+      author: {
+        select: { id: true, name: true, image: true },
+      },
+    },
+  });
+}
+
+export type TrueArticleList = Awaited<ReturnType<typeof getTrueArticles>>;
+
+export async function createTrueArticle(
+  payload: TrueArticlePayload
+): Promise<ActionResult> {
+  const user = await requireAdmin();
+  if (!user) return { ok: false, error: "Unauthorized." };
+
+  const validationError = validatePayload(payload);
+  if (validationError) return { ok: false, error: validationError };
+
+  const slug = slugify(payload.slug);
+  const content = payload.content as unknown as Prisma.InputJsonValue;
+
+  try {
+    const article = await prisma.trueArticle.create({
+      data: {
+        title: payload.title.trim(),
+        slug,
+        league: payload.league,
+        excerpt: payload.excerpt.trim(),
+        image: payload.image?.trim() || null,
+        imageCaption: payload.imageCaption?.trim() || null,
+        content,
+        status: payload.status,
+        featured: Boolean(payload.featured),
+        readMinutes: calculateReadMinutes(payload.content as TiptapDoc),
+        publishedAt: payload.status === "PUBLISHED" ? new Date() : null,
+        authorId: user.id,
+      },
+      select: { id: true, slug: true },
+    });
+
+    revalidatePath("/");
+    revalidatePath("/admin/articles");
+    revalidatePath("/admin/true-articles");
+    revalidatePath(`/true-articles/${article.slug}`);
+
+    return { ok: true, id: article.id, slug: article.slug };
+  } catch (err) {
+    if (isUniqueConstraintError(err)) {
+      return { ok: false, error: "An article with this slug already exists." };
+    }
+    console.error("createTrueArticle error:", err);
+    return { ok: false, error: "Failed to save article." };
+  }
+}
+
+export async function updateTrueArticle(
+  id: string,
+  payload: TrueArticlePayload
+): Promise<ActionResult> {
+  const user = await requireAdmin();
+  if (!user) return { ok: false, error: "Unauthorized." };
+
+  const validationError = validatePayload(payload);
+  if (validationError) return { ok: false, error: validationError };
+
+  const existing = await prisma.trueArticle.findUnique({
+    where: { id },
+    select: { id: true, slug: true, publishedAt: true },
+  });
+  if (!existing) return { ok: false, error: "Article not found." };
+
+  const slug = slugify(payload.slug);
+  const content = payload.content as unknown as Prisma.InputJsonValue;
+
+  try {
+    const updated = await prisma.trueArticle.update({
+      where: { id },
+      data: {
+        title: payload.title.trim(),
+        slug,
+        league: payload.league,
+        excerpt: payload.excerpt.trim(),
+        image: payload.image?.trim() || null,
+        imageCaption: payload.imageCaption?.trim() || null,
+        content,
+        status: payload.status,
+        featured: Boolean(payload.featured),
+        readMinutes: calculateReadMinutes(payload.content as TiptapDoc),
+        publishedAt:
+          payload.status === "PUBLISHED"
+            ? existing.publishedAt ?? new Date()
+            : existing.publishedAt,
+      },
+      select: { id: true, slug: true },
+    });
+
+    revalidatePath("/");
+    revalidatePath("/admin/articles");
+    revalidatePath("/admin/true-articles");
+    revalidatePath(`/true-articles/${existing.slug}`);
+    revalidatePath(`/true-articles/${updated.slug}`);
+
+    return { ok: true, id: updated.id, slug: updated.slug };
+  } catch (err) {
+    if (isUniqueConstraintError(err)) {
+      return { ok: false, error: "An article with this slug already exists." };
+    }
+    console.error("updateTrueArticle error:", err);
+    return { ok: false, error: "Failed to update article." };
+  }
+}
+
+export async function deleteTrueArticle(
+  id: string
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const user = await requireAdmin();
+  if (!user) return { ok: false, error: "Unauthorized." };
+
+  try {
+    const deleted = await prisma.trueArticle.delete({
+      where: { id },
+      select: { slug: true },
+    });
+
+    revalidatePath("/");
+    revalidatePath("/admin/articles");
+    revalidatePath("/admin/true-articles");
+    revalidatePath(`/true-articles/${deleted.slug}`);
+
+    return { ok: true };
+  } catch (err) {
+    console.error("deleteTrueArticle error:", err);
+    return { ok: false, error: "Failed to delete article." };
   }
 }
