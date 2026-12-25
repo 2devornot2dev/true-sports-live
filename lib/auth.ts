@@ -1,14 +1,15 @@
 import { betterAuth } from "better-auth";
 import { dash } from "@better-auth/infra";
 import { prismaAdapter } from "better-auth/adapters/prisma";
-import { PrismaClient } from "@/lib/generated/prisma/client";
+import { PrismaClient, UserRole } from "@/lib/generated/prisma/client";
 import { PrismaNeon } from "@prisma/adapter-neon";
 import { admin as adminPlugin } from "better-auth/plugins";
 import { ac, admin, user } from "./permissions";
-import { UserRole } from "@/lib/generated/prisma/client";
 
 const adapter = new PrismaNeon({ connectionString: process.env.DATABASE_URL! });
 const prisma = new PrismaClient({ adapter });
+
+const isProd = process.env.NODE_ENV === "production";
 
 export const auth = betterAuth({
   database: prismaAdapter(prisma, {
@@ -25,7 +26,8 @@ export const auth = betterAuth({
       "truesportslive.com",
       "*.truesportslive.com",
     ],
-    fallback: "http://localhost:3000",
+    protocol: isProd ? "https" : "http",
+    fallback: isProd ? "https://truesportslive.com" : "http://localhost:3000",
   },
   trustedOrigins: [
     "http://localhost:3000",
@@ -38,22 +40,17 @@ export const auth = betterAuth({
   ],
 
   advanced: {
-    // 🔴 OLD CODE FORCED .lvh.me
-    // 🟢 NEW CODE: Only use complex cookies if we are actually in production!
     crossSubDomainCookies: {
-      enabled: process.env.NODE_ENV === "production",
-      domain:
-        process.env.NODE_ENV === "production"
-          ? ".true-sports.vercel.app"
-          : undefined, // Let localhost be localhost!
+      enabled: false,
     },
-    useSecureCookies: process.env.NODE_ENV === "production",
+    useSecureCookies: isProd,
+    trustedProxyHeaders: true,
   },
+
   emailAndPassword: {
     enabled: true,
   },
 
-  // ADD THIS BLOCK
   socialProviders: {
     google: {
       clientId: process.env.GOOGLE_CLIENT_ID as string,
@@ -74,6 +71,7 @@ export const auth = betterAuth({
       },
     },
   },
+
   plugins: [
     dash(),
     adminPlugin({
