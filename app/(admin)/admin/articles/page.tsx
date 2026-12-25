@@ -1,11 +1,11 @@
-import { AdminPageHeader } from "@/components/admin/admin-page-header";
-import { ArticlesPage } from "@/components/admin/articles/articles-page";
-import { Button } from "@/components/ui/button";
-import { getUserArticles } from "@/lib/actions/get-user-articles";
-import { getUserId } from "@/lib/auth-session";
-import { Plus, Swords } from "lucide-react";
+import Link from "next/link";
 import { redirect } from "next/navigation";
-import Link from "next/link"; // Import Link
+import { Plus, PenSquare } from "lucide-react";
+import { AdminPageHeader } from "@/components/admin/admin-page-header";
+import { TrueArticlesPage } from "@/components/articles/true-articles/true-articles-page";
+import { Button } from "@/components/ui/button";
+import { getTrueArticles } from "@/lib/actions/true-article-actions";
+import { getUserId } from "@/lib/auth-session";
 
 export default async function Page() {
   const userId = await getUserId();
@@ -14,17 +14,16 @@ export default async function Page() {
     redirect("/sign-in");
   }
 
-  // Fetch articles. Fallback to an empty array just in case it returns null/undefined
-  const articles = await getUserArticles(userId) || [];
+  const articles = await getTrueArticles();
 
   return (
     <main className="h-full bg-background">
       <AdminPageHeader
-        title="Articles"
-        description="Manage, post, edit articles here."
-        icon={Swords}
+        title="True Articles"
+        description="Write, edit, and publish original human articles."
+        icon={PenSquare}
         buttons={
-          <Link href="articles/new">
+          <Link href="/admin/true-articles/new">
             <Button>
               <Plus className="mr-2 h-4 w-4" />
               Create New Article
@@ -34,7 +33,7 @@ export default async function Page() {
       />
 
       <section className="p-6">
-        <ArticlesPage userArticles={articles} />
+        <TrueArticlesPage articles={articles} />
       </section>
     </main>
   );

@@ -65,6 +65,7 @@ model User {
   sessions Session[]
   accounts Account[]
   articles Article[] // 👈 back-relation, so Prisma knows the other side
+  trueArticles TrueArticle[]
 
   @@unique([email])
   @@map("user")
@@ -139,6 +140,36 @@ model Article {
   @@index([league])
   @@index([slug])
   @@index([authorId])
+}
+model TrueArticle {
+  id          String        @id @default(cuid())
+  slug        String        @unique
+  league      League
+  title       String
+  excerpt     String
+
+  // Use `Json` if you want structured blocks (text, sub-images, IG/X embeds)
+  // or `String @db.Text` if you prefer Markdown / HTML from a rich-text editor.
+  content     Json
+
+  status      ArticleStatus @default(DRAFT)
+  featured    Boolean       @default(false)
+  readMinutes Int
+
+  // Main / cover image (optional so authors can save drafts before uploading)
+  image        String?
+  imageCaption String?
+
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  publishedAt DateTime?
+
+  authorId String
+  author   User   @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([league])
+  @@index([authorId])
+  @@index([status, publishedAt])
 }
 
 model SocialPost {
