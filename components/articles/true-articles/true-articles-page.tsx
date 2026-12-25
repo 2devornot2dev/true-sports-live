@@ -62,7 +62,7 @@ export function TrueArticlesPage({ articles }: TrueArticlesPageProps) {
         <p className="text-sm text-muted-foreground mb-6 max-w-sm text-center">
           No human-written articles yet. Create your first piece to get started.
         </p>
-        <Link href="/admin/true-articles/new">
+        <Link href="/admin/articles/new">
           <Button>Create Your First Article</Button>
         </Link>
       </div>
