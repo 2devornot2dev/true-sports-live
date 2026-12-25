@@ -27,6 +27,7 @@
     "@tiptap/extension-placeholder": "^3.30.3",
     "@tiptap/react": "^3.30.3",
     "@tiptap/starter-kit": "^3.30.3",
+    "@upstash/redis": "^1.41.1",
     "badge": "^1.0.3",
     "better-auth": "^1.6.26",
     "class-variance-authority": "^0.7.1",

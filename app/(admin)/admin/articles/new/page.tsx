@@ -1,7 +1,5 @@
-"use client";
-
-import CreateNewArticle from "@/components/admin/articles/create-article-page";
+import { TrueArticleCreator } from "@/components/articles/true-articles/true-article-creator";
 
 export default function Page() {
-  return <CreateNewArticle />;
+  return <TrueArticleCreator />;
 }
