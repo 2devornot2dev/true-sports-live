@@ -98,6 +98,33 @@ function isUniqueConstraintError(err: unknown) {
   );
 }
 
+export async function getPublishedTrueArticles(limit = 2) {
+  return prisma.trueArticle.findMany({
+    where: { status: "PUBLISHED" },
+    orderBy: [
+      { featured: "desc" },
+      { publishedAt: "desc" },
+      { createdAt: "desc" },
+    ],
+    take: limit,
+    select: {
+      id: true,
+      slug: true,
+      title: true,
+      league: true,
+      image: true,
+      readMinutes: true,
+      publishedAt: true,
+      createdAt: true,
+      author: {
+        select: {
+          name: true,
+        },
+      },
+    },
+  });
+}
+
 export async function getTrueArticles() {
   const user = await requireAdmin();
   if (!user) {

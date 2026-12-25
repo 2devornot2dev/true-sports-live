@@ -3,16 +3,19 @@ import { HeroFeature } from "@/components/site/hero-feature";
 import { Scoreboard } from "@/components/site/scoreboard";
 import { SiteFooter } from "@/components/site/site-footer";
 import { SiteHeader } from "@/components/site/site-header";
+import { TrueArticlesHero } from "@/components/site/true-articles-hero";
 import { WorkWithUsHeroOverlay } from "@/components/site/work-with-us-overlay";
 import { getAllArticles } from "@/lib/actions/get-all-articles";
+import { getPublishedTrueArticles } from "@/lib/actions/true-article-actions";
 import { fetchAllScores } from "@/lib/sports-api";
 
 export const revalidate = 3600;
 
 export default async function HomePage() {
-  const [initialGames, articles] = await Promise.all([
+  const [initialGames, articles, trueArticles] = await Promise.all([
     fetchAllScores(),
     getAllArticles(),
+    getPublishedTrueArticles(2),
   ]);
 
   const heroArticles = articles.slice(0, 4);
@@ -26,6 +29,8 @@ export default async function HomePage() {
 
       <main className="min-w-0 flex-1">
         <Scoreboard initialGames={initialGames} />
+
+        <TrueArticlesHero articles={trueArticles} />
 
         <HeroFeature articles={heroArticles} />
 
