@@ -15,14 +15,14 @@ export default async function HomePage() {
   const [initialGames, articles, trueArticles] = await Promise.all([
     fetchAllScores(),
     getAllArticles(),
-    getPublishedTrueArticles(2),
+    getPublishedTrueArticles(5),
   ]);
 
   const heroArticles = articles.slice(0, 4);
   const feedArticles = articles.slice(4);
 
   return (
-    <div className="flex min-h-screen min-w-0 flex-col overflow-x-hidden bg-background relative">
+    <div className="relative flex min-h-screen min-w-0 flex-col overflow-x-hidden bg-background">
       <WorkWithUsHeroOverlay />
 
       <SiteHeader />

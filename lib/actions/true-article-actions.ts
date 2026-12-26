@@ -92,7 +92,7 @@ function isUniqueConstraintError(err: unknown) {
   );
 }
 
-export async function getPublishedTrueArticles(limit = 2) {
+export async function getPublishedTrueArticles(limit = 5) {
   return prisma.trueArticle.findMany({
     where: { status: "PUBLISHED" },
     orderBy: [
@@ -105,13 +105,21 @@ export async function getPublishedTrueArticles(limit = 2) {
       id: true,
       slug: true,
       title: true,
+      excerpt: true,
       league: true,
+      featured: true,
       image: true,
+      imageCaption: true,
+      imageCredit: true,
       readMinutes: true,
       publishedAt: true,
       createdAt: true,
       author: {
-        select: { name: true },
+        select: {
+          id: true,
+          name: true,
+          image: true,
+        },
       },
     },
   });
