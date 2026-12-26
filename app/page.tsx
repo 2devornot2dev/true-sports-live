@@ -1,9 +1,8 @@
 import { ArticleFeed } from "@/components/site/article-feed";
-import { HeroFeature } from "@/components/site/hero-feature";
+import { HomeHeroWrapper } from "@/components/site/home-hero-wrapper";
 import { Scoreboard } from "@/components/site/scoreboard";
 import { SiteFooter } from "@/components/site/site-footer";
 import { SiteHeader } from "@/components/site/site-header";
-import { TrueArticlesHero } from "@/components/site/true-articles-hero";
 import { WorkWithUsHeroOverlay } from "@/components/site/work-with-us-overlay";
 import { getAllArticles } from "@/lib/actions/get-all-articles";
 import { getPublishedTrueArticles } from "@/lib/actions/true-article-actions";
@@ -18,8 +17,9 @@ export default async function HomePage() {
     getPublishedTrueArticles(5),
   ]);
 
-  const heroArticles = articles.slice(0, 4);
-  const feedArticles = articles.slice(4);
+  // Avoid repeating stories already shown in the hero right rail
+  const feedStartIndex = trueArticles.length > 0 ? 7 : 4;
+  const feedArticles = articles.slice(feedStartIndex);
 
   return (
     <div className="relative flex min-h-screen min-w-0 flex-col overflow-x-hidden bg-background">
@@ -30,9 +30,7 @@ export default async function HomePage() {
       <main className="min-w-0 flex-1">
         <Scoreboard initialGames={initialGames} />
 
-        <TrueArticlesHero articles={trueArticles} />
-
-        <HeroFeature articles={heroArticles} />
+        <HomeHeroWrapper trueArticles={trueArticles} articles={articles} />
 
         <ArticleFeed articles={feedArticles} />
       </main>
