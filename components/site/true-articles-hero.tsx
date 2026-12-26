@@ -2,12 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import {
-  BadgeCheck,
-  ChevronLeft,
-  ChevronRight,
-  Clock,
-} from "lucide-react";
+import { Clock } from "lucide-react";
 import { leagueAccent } from "@/lib/data";
 import type { League } from "@/lib/true-articles";
 
@@ -68,30 +63,6 @@ function getInitials(name: string) {
     .slice(0, 2)
     .map((part) => part.charAt(0).toUpperCase())
     .join("");
-}
-
-function AuthorAvatar({
-  name,
-  image,
-}: {
-  name: string;
-  image?: string | null;
-}) {
-  if (image) {
-    return (
-      <img
-        src={image}
-        alt={name}
-        className="h-8 w-8 shrink-0 rounded-full object-cover ring-1 ring-white/20"
-      />
-    );
-  }
-
-  return (
-    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-zinc-800 text-[11px] font-bold text-white ring-1 ring-white/20">
-      {getInitials(name || "TS")}
-    </span>
-  );
 }
 
 export function TrueArticlesHero({
@@ -176,199 +147,244 @@ export function TrueArticlesHero({
 
   const active = articles[safeIndex];
   const activeDate = active.publishedAt ?? active.createdAt;
-  const photoCredit = active.imageCredit?.trim() || active.imageCaption?.trim();
+  const otherArticles = articles.filter((_, idx) => idx !== safeIndex);
+  const captionText = active.imageCaption?.trim();
+  const creditText = active.imageCredit?.trim();
 
   return (
-    <div
-      onMouseEnter={() => setIsHovered(true)}
-      onMouseLeave={() => setIsHovered(false)}
-      className="flex h-full flex-col overflow-hidden rounded-xl border border-border/60 bg-black shadow-2xl shadow-black/50"
+    <section
+      aria-label="True Articles"
+      className="relative w-full overflow-hidden pt-0 pb-4 sm:py-6 lg:py-8"
     >
-      {/* MAIN HERO STAGE */}
-      <div className="relative flex flex-1 flex-col lg:min-h-[430px] lg:justify-center">
-        {/* IMAGE LAYER: 16:10 block on mobile, full-bleed background on desktop */}
-        <Link
-          href={`/true-articles/${active.slug}`}
-          aria-label={active.title}
-          className="group relative block aspect-[16/10] w-full shrink-0 overflow-hidden bg-zinc-950 lg:absolute lg:inset-0 lg:aspect-auto lg:h-full"
-        >
-          {active.image ? (
-            <img
-              key={active.id}
-              src={active.image}
-              alt={active.title}
-              className="h-full w-full object-cover object-center transition-transform duration-700 group-hover:scale-[1.03]"
-            />
-          ) : (
-            <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-blue-950 via-zinc-950 to-black font-display text-4xl font-black italic text-white/15">
-              TRUE SPORTS
-            </div>
-          )}
+      <style>{`
+        @keyframes heroSlowZoom {
+          0%, 100% {
+            transform: scale(1);
+          }
+          50% {
+            transform: scale(1.08);
+          }
+        }
+      `}</style>
 
-          {/* Subtle mobile bottom fade */}
-          <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-transparent lg:hidden" />
+      {/* Full-width background image (hidden on mobile) + dark edge overlays */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 hidden md:block"
+      >
+        <img
+          src="/images/true-bg.jpg"
+          alt=""
+          className="h-full w-full object-cover object-center"
+        />
+        {/* Subtle dim so hero content and More text stay sharp */}
+        <div className="absolute inset-0 bg-black/45" />
+        {/* Top & bottom dark edge fade */}
+        <div className="absolute inset-0 bg-gradient-to-b from-background via-transparent to-background" />
+        {/* Left & right dark edge fade */}
+        <div className="absolute inset-0 bg-gradient-to-r from-background/95 via-transparent to-background/95" />
+      </div>
 
-          {/* Photo credit */}
-          {photoCredit && (
-            <span className="pointer-events-none absolute right-3 bottom-2.5 z-10 max-w-[60%] truncate rounded bg-black/70 px-2 py-0.5 text-[10px] text-zinc-300 backdrop-blur-sm">
-              {photoCredit}
-            </span>
-          )}
-        </Link>
-
-        {/* DESKTOP DIRECTIONAL SCRIM: rich black on left for copy, open photography on right */}
-        <div className="pointer-events-none absolute inset-0 hidden lg:block bg-gradient-to-r from-black via-black/85 via-45% to-transparent" />
-        <div className="pointer-events-none absolute inset-0 hidden lg:block bg-gradient-to-t from-black/90 via-transparent to-black/25" />
-
-        {/* EDITORIAL COPY OVERLAY (Desktop left half / Mobile solid panel under image) */}
-        <div className="relative z-10 flex flex-col justify-center bg-black px-5 py-5 sm:px-7 sm:py-6 lg:max-w-[60%] lg:bg-transparent lg:px-9 lg:py-10">
-          {/* Eyebrow */}
-          <div className="flex flex-wrap items-center gap-2">
-            <span
-              className={`rounded-sm px-2 py-0.5 font-display text-[11px] font-bold uppercase tracking-widest ${
-                leagueAccent(active.league) || "bg-primary text-primary-foreground"
-              }`}
-            >
-              {active.league}
-            </span>
-            <span className="inline-flex items-center gap-1 font-display text-[11px] font-bold uppercase tracking-widest text-zinc-300">
-              <BadgeCheck className="h-3.5 w-3.5 fill-blue-500 text-black" />
-              Original Reporting
-            </span>
-          </div>
-
-          {/* Headline */}
-          <Link
-            href={`/true-articles/${active.slug}`}
-            className="group mt-3 block"
-          >
-            <h1 className="text-balance font-display text-2xl font-black uppercase leading-[1.06] tracking-tight text-white transition-colors group-hover:text-blue-400 sm:text-3xl lg:text-4xl">
-              {active.title}
-            </h1>
-          </Link>
-
-          {/* Excerpt */}
-          {active.excerpt && (
-            <p className="mt-3 line-clamp-3 text-pretty text-sm leading-relaxed text-zinc-300 sm:text-[15px]">
-              {active.excerpt}
-            </p>
-          )}
-
-          {/* CTA + Mobile Prev/Next */}
-          <div className="mt-5 flex items-center justify-between gap-3">
+      {/* Centered content (full-width edge-to-edge on mobile) */}
+      <div
+        onMouseEnter={() => setIsHovered(true)}
+        onMouseLeave={() => setIsHovered(false)}
+        className="relative z-10 mx-auto grid w-full max-w-7xl grid-cols-1 gap-6 sm:px-6 lg:grid-cols-12 lg:items-start"
+      >
+        {/* LEFT: FEATURED IMAGE WITH TEXT ON IMAGE */}
+        <div className="min-w-0 lg:col-span-8">
+          <div className="relative flex min-h-[340px] flex-col justify-between overflow-hidden rounded-none bg-background sm:min-h-[420px] sm:rounded-xl sm:shadow-2xl sm:shadow-black/60 lg:min-h-[460px]">
+            {/* Clickable Slow Zooming Image */}
             <Link
               href={`/true-articles/${active.slug}`}
-              className="inline-flex items-center justify-center rounded-full border border-white/80 bg-white/5 px-6 py-2 font-display text-xs font-bold uppercase tracking-widest text-white backdrop-blur-sm transition-colors hover:bg-white hover:text-black"
+              aria-label={active.title}
+              className="absolute inset-0 block"
             >
-              Read Story
+              {active.image ? (
+                <img
+                  key={active.id}
+                  src={active.image}
+                  alt={active.title}
+                  style={{
+                    animation: "heroSlowZoom 18s ease-in-out infinite",
+                    animationPlayState: isHovered ? "paused" : "running",
+                    willChange: "transform",
+                  }}
+                  className="h-full w-full object-cover object-center"
+                />
+              ) : (
+                <div className="h-full w-full bg-zinc-950" />
+              )}
             </Link>
 
-            {count > 1 && (
-              <div className="flex items-center gap-1.5 lg:hidden">
-                <button
-                  type="button"
-                  onClick={() => selectIndex(safeIndex - 1)}
-                  aria-label="Previous story"
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/20 bg-zinc-900 text-zinc-200 hover:border-white/50 hover:text-white"
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => selectIndex(safeIndex + 1)}
-                  aria-label="Next story"
-                  className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-white/20 bg-zinc-900 text-zinc-200 hover:border-white/50 hover:text-white"
-                >
-                  <ChevronRight className="h-4 w-4" />
-                </button>
-              </div>
-            )}
-          </div>
+            {/* Hard top gradient */}
+            <div className="pointer-events-none absolute inset-x-0 top-0 h-2/5 bg-gradient-to-b from-background via-background/75 to-transparent" />
 
-          {/* Journalist Byline */}
-          <div className="mt-6 flex items-center gap-2.5 border-t border-white/10 pt-4">
-            <AuthorAvatar
-              name={active.author.name}
-              image={active.author.image}
-            />
-            <div className="min-w-0">
-              <div className="flex items-center gap-1 text-xs font-semibold text-white sm:text-sm">
-                <span className="truncate">{active.author.name}</span>
-                <BadgeCheck className="h-3.5 w-3.5 shrink-0 fill-blue-500 text-black" />
-              </div>
-              <div className="flex items-center gap-1.5 text-[11px] text-zinc-400">
+            {/* Clean bottom fade so headline/excerpt pop */}
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-3/5 bg-gradient-to-t from-background via-background/75 to-transparent" />
+
+            {/* TOP BAR ON IMAGE: League + Inline Author */}
+            <div className="pointer-events-none relative z-10 flex flex-wrap items-center justify-between gap-2 px-4 pt-4 sm:px-6 sm:pt-5">
+              <span
+                className={`rounded-sm px-2 py-0.5 font-display text-[11px] font-bold uppercase tracking-widest ${
+                  leagueAccent(active.league) ||
+                  "bg-primary text-primary-foreground"
+                }`}
+              >
+                {active.league}
+              </span>
+
+              <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-300">
+                <div className="flex items-center gap-1.5">
+                  {active.author.image ? (
+                    <img
+                      src={active.author.image}
+                      alt={active.author.name}
+                      className="h-5 w-5 rounded-full object-cover ring-1 ring-white/20"
+                    />
+                  ) : (
+                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-zinc-800 text-[9px] font-bold text-white ring-1 ring-white/20">
+                      {getInitials(active.author.name || "TS")}
+                    </span>
+                  )}
+                  <span className="font-semibold text-white">
+                    {active.author.name}
+                  </span>
+                </div>
+                <span aria-hidden="true" className="text-zinc-500">
+                  ·
+                </span>
                 <span>{formatRelativeTime(activeDate, mounted)}</span>
-                <span aria-hidden="true">•</span>
+                <span aria-hidden="true" className="text-zinc-500">
+                  ·
+                </span>
                 <span className="inline-flex items-center gap-1">
                   <Clock className="h-3 w-3" />
                   {active.readMinutes} min read
                 </span>
               </div>
             </div>
-          </div>
-        </div>
-      </div>
 
-      {/* BOTTOM STORY SWITCHER BAR (renders automatically when 2+ True Articles are published) */}
-      {count > 1 && (
-        <div className="border-t border-white/10 bg-zinc-950/95 px-3 py-3 sm:px-5">
-          <div
-            className="grid gap-3 overflow-x-auto pb-1 sm:pb-0"
-            style={{
-              gridTemplateColumns: `repeat(${count}, minmax(150px, 1fr))`,
-            }}
-          >
-            {articles.map((article, idx) => {
-              const isActive = idx === safeIndex;
-
-              return (
-                <button
-                  key={article.id}
-                  type="button"
-                  onClick={() => selectIndex(idx)}
-                  className="group flex flex-col text-left focus:outline-none"
-                >
-                  {/* Top 8s progress rail */}
-                  <div className="mb-2 h-[2px] w-full overflow-hidden rounded-full bg-white/15">
-                    <div
-                      className={`h-full transition-none ${
-                        isActive ? "bg-white" : "bg-transparent"
-                      }`}
-                      style={{
-                        width: isActive ? `${progress}%` : "0%",
-                      }}
-                    />
-                  </div>
-
-                  {/* Meta */}
-                  <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider">
-                    <span
-                      className={isActive ? "text-blue-400" : "text-zinc-500"}
-                    >
-                      {article.league}
-                    </span>
-                    <span className="text-zinc-700">•</span>
-                    <span className="truncate font-medium text-zinc-500">
-                      {article.author.name}
-                    </span>
-                  </div>
-
-                  {/* Title */}
-                  <span
-                    className={`mt-1 line-clamp-2 font-display text-xs font-extrabold uppercase leading-snug tracking-tight transition-colors ${
-                      isActive
-                        ? "text-white"
-                        : "text-zinc-500 group-hover:text-zinc-200"
-                    }`}
+            {/* BOTTOM TEXT ON IMAGE: Headline + Excerpt + Read Story */}
+            <div className="relative z-10 px-4 pb-5 sm:px-6 sm:pb-6">
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between sm:gap-6">
+                <div className="min-w-0 flex-1">
+                  <Link
+                    href={`/true-articles/${active.slug}`}
+                    className="group block"
                   >
-                    {article.title}
-                  </span>
-                </button>
-              );
-            })}
+                    <h1 className="text-balance font-display text-2xl font-black uppercase leading-[1.06] tracking-tight text-white transition-colors group-hover:text-primary sm:text-3xl lg:text-4xl">
+                      {active.title}
+                    </h1>
+                  </Link>
+
+                  {active.excerpt && (
+                    <p className="mt-2 max-w-2xl line-clamp-2 text-pretty text-sm leading-relaxed text-zinc-200/90 sm:text-[15px]">
+                      {active.excerpt}
+                    </p>
+                  )}
+                </div>
+
+                <Link
+                  href={`/true-articles/${active.slug}`}
+                  className="inline-flex w-fit shrink-0 items-center justify-center rounded-full border border-white/80 bg-black/40 px-5 py-2 font-display text-xs font-bold uppercase tracking-widest text-white backdrop-blur-sm transition-colors hover:bg-white hover:text-black"
+                >
+                  Read Story
+                </Link>
+              </div>
+
+              {/* Subtle 8s switcher bars when 2+ True Articles exist */}
+              {count > 1 && (
+                <div className="mt-5 flex gap-2">
+                  {articles.map((article, idx) => {
+                    const isActive = idx === safeIndex;
+                    return (
+                      <button
+                        key={article.id}
+                        type="button"
+                        onClick={() => selectIndex(idx)}
+                        aria-label={`Show ${article.title}`}
+                        className="h-[3px] flex-1 overflow-hidden rounded-full bg-white/25"
+                      >
+                        <div
+                          className="h-full bg-white transition-none"
+                          style={{
+                            width: isActive ? `${progress}%` : "0%",
+                          }}
+                        />
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           </div>
+
+          {/* Clean Caption / Credit directly below image */}
+          {(captionText || creditText) && (
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2 px-4 text-xs text-zinc-400 sm:px-1">
+              <span className="min-w-0 truncate">{captionText}</span>
+              {creditText && (
+                <span className="shrink-0 text-[11px]">
+                  Photo: {creditText}
+                </span>
+              )}
+            </div>
+          )}
         </div>
-      )}
-    </div>
+
+        {/* RIGHT: MORE (no background, no box) */}
+        <aside className="flex min-w-0 flex-col px-4 sm:px-0 lg:col-span-4">
+          <h2 className="mb-3 font-display text-sm font-bold uppercase tracking-widest text-muted-foreground">
+            More
+          </h2>
+
+          {otherArticles.length === 0 ? (
+            <p className="border-t border-border/60 pt-4 text-sm text-muted-foreground">
+              More stories coming soon.
+            </p>
+          ) : (
+            <div className="flex flex-col divide-y divide-border/60 border-t border-border/60">
+              {otherArticles.map((article) => {
+                const itemDate = article.publishedAt ?? article.createdAt;
+
+                return (
+                  <Link
+                    key={article.id}
+                    href={`/true-articles/${article.slug}`}
+                    className="group flex flex-col gap-1.5 py-4 first:pt-4"
+                  >
+                    <div className="flex items-center gap-2">
+                      <span
+                        className={`font-display text-[11px] font-bold uppercase tracking-widest ${leagueAccent(
+                          article.league
+                        )}`}
+                      >
+                        {article.league}
+                      </span>
+                      <span
+                        aria-hidden="true"
+                        className="size-1 rounded-full bg-border"
+                      />
+                      <span className="text-xs text-muted-foreground">
+                        {formatRelativeTime(itemDate, mounted)}
+                      </span>
+                    </div>
+
+                    <h3 className="line-clamp-2 text-pretty text-sm font-semibold leading-snug text-foreground transition-colors group-hover:text-primary">
+                      {article.title}
+                    </h3>
+
+                    <span className="text-xs text-muted-foreground">
+                      {article.author.name} · {article.readMinutes} min read
+                    </span>
+                  </Link>
+                );
+              })}
+            </div>
+          )}
+        </aside>
+      </div>
+    </section>
   );
 }
