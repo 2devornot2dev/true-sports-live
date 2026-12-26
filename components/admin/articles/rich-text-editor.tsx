@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState, type MutableRefObject } from "react";
 import { Node, mergeAttributes } from "@tiptap/core";
 import {
   useEditor,
@@ -39,6 +39,10 @@ import {
   type TiptapDoc,
 } from "@/lib/true-articles";
 
+function cloneDoc(doc: unknown): TiptapDoc {
+  return JSON.parse(JSON.stringify(doc)) as TiptapDoc;
+}
+
 function ArticleImageNodeView({
   node,
   updateAttributes,
@@ -47,17 +51,19 @@ function ArticleImageNodeView({
 }: ReactNodeViewProps) {
   const [dragActive, setDragActive] = useState(false);
 
-  const src = (node.attrs.src as string) || "";
-  const alt = (node.attrs.alt as string) || "";
-  const caption = (node.attrs.caption as string) || "";
-  const credit = (node.attrs.credit as string) || "";
+  const src = String(node.attrs.src ?? "");
+  const alt = String(node.attrs.alt ?? "");
+  const caption = String(node.attrs.caption ?? "");
+  const credit = String(node.attrs.credit ?? "");
 
   function handleFile(file: File) {
     if (!file.type.startsWith("image/")) return;
     const reader = new FileReader();
     reader.onload = () => {
-      // Data URL for now — swap for your S3 / R2 / Vercel Blob upload URL before heavy prod use.
-      updateAttributes({ src: reader.result as string });
+      if (typeof reader.result === "string") {
+        // Data URL for now — swap for your S3 / R2 / Vercel Blob upload URL before heavy prod use.
+        updateAttributes({ src: reader.result });
+      }
     };
     reader.readAsDataURL(file);
   }
@@ -70,12 +76,23 @@ function ArticleImageNodeView({
     >
       <div contentEditable={false} onKeyDown={(e) => e.stopPropagation()}>
         <div className="mb-2 flex items-center justify-between">
-          <div
-            data-drag-handle
-            className="flex cursor-grab items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 active:cursor-grabbing"
-          >
-            <GripVertical className="h-3.5 w-3.5" />
-            <span>Image block</span>
+          <div className="flex items-center gap-2">
+            <div
+              data-drag-handle
+              className="flex cursor-grab items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-500 active:cursor-grabbing"
+            >
+              <GripVertical className="h-3.5 w-3.5" />
+              <span>Image block</span>
+            </div>
+            <span
+              className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${
+                src
+                  ? "bg-emerald-950/60 text-emerald-400"
+                  : "bg-amber-950/60 text-amber-400"
+              }`}
+            >
+              {src ? "Attached" : "No image yet"}
+            </span>
           </div>
           <button
             type="button"
@@ -90,11 +107,13 @@ function ArticleImageNodeView({
         <div
           onDragOver={(e) => {
             e.preventDefault();
+            e.stopPropagation();
             setDragActive(true);
           }}
           onDragLeave={() => setDragActive(false)}
           onDrop={(e) => {
             e.preventDefault();
+            e.stopPropagation();
             setDragActive(false);
             const file = e.dataTransfer.files?.[0];
             if (file) handleFile(file);
@@ -195,7 +214,21 @@ const ArticleImageNode = Node.create({
   },
 
   parseHTML() {
-    return [{ tag: 'figure[data-type="article-image"]' }];
+    return [
+      { tag: 'figure[data-type="article-image"]' },
+      {
+        tag: "img[src]",
+        getAttrs: (el) => {
+          if (typeof el === "string") return false;
+          return {
+            src: el.getAttribute("src") ?? "",
+            alt: el.getAttribute("alt") ?? "",
+            caption: "",
+            credit: "",
+          };
+        },
+      },
+    ];
   },
 
   renderHTML({
@@ -243,7 +276,7 @@ function SocialEmbedNodeView({
 }: ReactNodeViewProps) {
   const platform = ((node.attrs.platform as EmbedPlatform) ||
     "x") as EmbedPlatform;
-  const url = (node.attrs.url as string) || "";
+  const url = String(node.attrs.url ?? "");
   const meta = PLATFORM_META[platform];
   const Icon = meta.icon;
   const valid = !url.trim() || isValidEmbedUrl(platform, url);
@@ -342,9 +375,11 @@ const SocialEmbedNode = Node.create({
 export function RichTextEditor({
   value,
   onChange,
+  getDocRef,
 }: {
   value: TiptapDoc;
   onChange: (doc: TiptapDoc) => void;
+  getDocRef?: MutableRefObject<(() => TiptapDoc) | null>;
 }) {
   const editor = useEditor({
     immediatelyRender: false,
@@ -363,11 +398,77 @@ export function RichTextEditor({
         class:
           "prose prose-invert prose-sm max-w-none min-h-full px-4 py-3 focus:outline-none",
       },
+      handlePaste(view, event) {
+        const items = Array.from(event.clipboardData?.items ?? []);
+        const imageItem = items.find((item) => item.type.startsWith("image/"));
+        if (!imageItem) return false;
+
+        const file = imageItem.getAsFile();
+        if (!file) return false;
+
+        event.preventDefault();
+        const reader = new FileReader();
+        reader.onload = () => {
+          if (typeof reader.result !== "string") return;
+          const nodeType = view.state.schema.nodes.articleImage;
+          if (!nodeType) return;
+          const imageNode = nodeType.create({
+            src: reader.result,
+            alt: "",
+            caption: "",
+            credit: "",
+          });
+          const paragraph = view.state.schema.nodes.paragraph.create();
+          const tr = view.state.tr.replaceSelectionWith(imageNode);
+          tr.insert(tr.selection.to, paragraph);
+          view.dispatch(tr);
+        };
+        reader.readAsDataURL(file);
+        return true;
+      },
+      handleDrop(view, event, _slice, moved) {
+        if (moved) return false;
+        const file = event.dataTransfer?.files?.[0];
+        if (!file || !file.type.startsWith("image/")) return false;
+
+        event.preventDefault();
+        const coords = view.posAtCoords({
+          left: event.clientX,
+          top: event.clientY,
+        });
+        const insertPos = coords?.pos ?? view.state.selection.to;
+
+        const reader = new FileReader();
+        reader.onload = () => {
+          if (typeof reader.result !== "string") return;
+          const nodeType = view.state.schema.nodes.articleImage;
+          if (!nodeType) return;
+          const imageNode = nodeType.create({
+            src: reader.result,
+            alt: "",
+            caption: "",
+            credit: "",
+          });
+          const paragraph = view.state.schema.nodes.paragraph.create();
+          const tr = view.state.tr.insert(insertPos, [imageNode, paragraph]);
+          view.dispatch(tr);
+        };
+        reader.readAsDataURL(file);
+        return true;
+      },
     },
     onUpdate: ({ editor }) => {
-      onChange(editor.getJSON() as TiptapDoc);
+      onChange(cloneDoc(editor.getJSON()));
     },
   });
+
+  useEffect(() => {
+    if (!getDocRef) return;
+    getDocRef.current = editor ? () => cloneDoc(editor.getJSON()) : null;
+    return () => {
+      getDocRef.current = null;
+    };
+  }, [editor, getDocRef]);
 
   if (!editor) return null;
 
@@ -395,10 +496,12 @@ export function RichTextEditor({
   );
 
   function insertImage() {
+    if (!editor) return;
+    const pos = editor.state.selection.to;
     editor
-      ?.chain()
+      .chain()
       .focus()
-      .insertContent([
+      .insertContentAt(pos, [
         {
           type: "articleImage",
           attrs: { src: "", alt: "", caption: "", credit: "" },
@@ -409,10 +512,12 @@ export function RichTextEditor({
   }
 
   function insertEmbed(platform: EmbedPlatform) {
+    if (!editor) return;
+    const pos = editor.state.selection.to;
     editor
-      ?.chain()
+      .chain()
       .focus()
-      .insertContent([
+      .insertContentAt(pos, [
         {
           type: "socialEmbed",
           attrs: { platform, url: "" },

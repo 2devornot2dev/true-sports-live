@@ -280,7 +280,8 @@ function renderNodes(
       case "horizontalRule":
         return <hr key={key} className="my-8 border-border" />;
 
-      case "articleImage": {
+      case "articleImage":
+      case "image": {
         const src = String(node.attrs?.src ?? "").trim();
         const alt = String(node.attrs?.alt ?? "").trim();
         const caption = String(node.attrs?.caption ?? "").trim();
@@ -291,8 +292,8 @@ function renderNodes(
           <figure key={key} className="my-8">
             <img
               src={src}
-              alt={alt || caption || ""}
-              className="w-full rounded-xl object-cover"
+              alt={alt || caption || "Article image"}
+              className="block h-auto w-full rounded-xl object-cover"
             />
             {(caption || credit) && (
               <figcaption className="mt-2 text-xs text-muted-foreground">
@@ -318,7 +319,7 @@ function renderNodes(
       }
 
       default:
-        return null;
+        return node.content ? renderNodes(node.content, key) : null;
     }
   });
 }
@@ -383,7 +384,7 @@ export function TrueArticleRenderer({
           <img
             src={article.image}
             alt={article.imageCaption || article.title}
-            className="w-full rounded-xl object-cover max-h-[520px]"
+            className="block w-full rounded-xl object-cover max-h-[520px]"
           />
           {article.imageCaption && (
             <figcaption className="mt-2 text-xs text-muted-foreground">
@@ -393,9 +394,7 @@ export function TrueArticleRenderer({
         </figure>
       )}
 
-      <div className="space-y-5 text-[17px]">
-        {renderNodes(contentNodes)}
-      </div>
+      <div className="space-y-5 text-[17px]">{renderNodes(contentNodes)}</div>
     </article>
   );
 }

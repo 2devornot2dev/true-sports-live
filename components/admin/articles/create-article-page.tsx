@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import {
   AlertCircle,
   CheckCircle2,
@@ -51,6 +51,8 @@ const LEAGUES: { value: League; label: string }[] = [
 ];
 
 export default function CreateNewArticle() {
+  const getDocRef = useRef<(() => TiptapDoc) | null>(null);
+
   const [articleId, setArticleId] = useState<string | null>(null);
   const [previewId, setPreviewId] = useState<string | null>(null);
   const [dragActive, setDragActive] = useState(false);
@@ -79,13 +81,21 @@ export default function CreateNewArticle() {
     if (!file.type.startsWith("image/")) return;
     const reader = new FileReader();
     reader.onload = () => {
-      // Data URL for now — swap for your S3 / R2 / Vercel Blob upload URL before heavy prod use.
-      setImage(reader.result as string);
+      if (typeof reader.result === "string") {
+        // Data URL for now — swap for your S3 / R2 / Vercel Blob upload URL before heavy prod use.
+        setImage(reader.result);
+      }
     };
     reader.readAsDataURL(file);
   }, []);
 
+  function getLatestContent(): TiptapDoc {
+    const raw = getDocRef.current?.() ?? content;
+    return JSON.parse(JSON.stringify(raw)) as TiptapDoc;
+  }
+
   function buildPayload(status: "DRAFT" | "PUBLISHED"): TrueArticlePayload {
+    const latestContent = getLatestContent();
     return {
       title: title.trim(),
       slug: slug.trim(),
@@ -93,9 +103,9 @@ export default function CreateNewArticle() {
       excerpt: excerpt.trim(),
       image: image.trim() || null,
       imageCaption: imageCaption.trim() || null,
-      content,
+      content: latestContent,
       status,
-      readMinutes,
+      readMinutes: calculateReadMinutes(latestContent),
       featured,
     };
   }
@@ -324,7 +334,11 @@ export default function CreateNewArticle() {
                   Insert images, X, IG &amp; YouTube right at your cursor
                 </span>
               </div>
-              <RichTextEditor value={content} onChange={setContent} />
+              <RichTextEditor
+                value={content}
+                onChange={setContent}
+                getDocRef={getDocRef}
+              />
             </div>
 
             <div className="flex shrink-0 items-center gap-2 pb-1">
