@@ -30,6 +30,7 @@ import {
   Youtube,
   Trash2,
   GripVertical,
+  X,
 } from "lucide-react";
 import {
   getYouTubeEmbedUrl,
@@ -79,6 +80,7 @@ function ArticleImageNodeView({
           <button
             type="button"
             onClick={deleteNode}
+            title="Remove image block"
             className="rounded p-1 text-zinc-500 hover:bg-red-950/60 hover:text-red-400"
           >
             <Trash2 className="h-3.5 w-3.5" />
@@ -97,18 +99,28 @@ function ArticleImageNodeView({
             const file = e.dataTransfer.files?.[0];
             if (file) handleFile(file);
           }}
-          className={`mb-2 overflow-hidden rounded-md border-2 border-dashed transition-colors ${
+          className={`relative mb-2 overflow-hidden rounded-md border-2 border-dashed transition-colors ${
             dragActive
               ? "border-zinc-400 bg-zinc-900"
               : "border-zinc-800 bg-zinc-900/50"
           }`}
         >
           {src ? (
-            <img
-              src={src}
-              alt={alt || caption || "Inline image"}
-              className="max-h-72 w-full object-cover"
-            />
+            <>
+              <img
+                src={src}
+                alt={alt || caption || "Inline image"}
+                className="max-h-72 w-full object-cover"
+              />
+              <button
+                type="button"
+                onClick={() => updateAttributes({ src: "" })}
+                title="Replace image"
+                className="absolute top-2 right-2 rounded-full bg-black/75 p-1.5 text-zinc-300 hover:text-white"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </>
           ) : (
             <label className="flex h-32 cursor-pointer flex-col items-center justify-center gap-1.5 text-zinc-500">
               <UploadCloud className="h-5 w-5" />
@@ -257,6 +269,7 @@ function SocialEmbedNodeView({
           <button
             type="button"
             onClick={deleteNode}
+            title="Remove embed"
             className="rounded p-1 text-zinc-500 hover:bg-red-950/60 hover:text-red-400"
           >
             <Trash2 className="h-3.5 w-3.5" />
@@ -348,7 +361,7 @@ export function RichTextEditor({
     editorProps: {
       attributes: {
         class:
-          "prose prose-invert prose-sm max-w-none min-h-[24rem] px-4 py-3 focus:outline-none",
+          "prose prose-invert prose-sm max-w-none min-h-full px-4 py-3 focus:outline-none",
       },
     },
     onUpdate: ({ editor }) => {
@@ -373,7 +386,7 @@ export function RichTextEditor({
       type="button"
       title={title}
       onClick={onClick}
-      className={`rounded p-1.5 hover:bg-zinc-800 ${
+      className={`inline-flex items-center gap-1 rounded p-1.5 hover:bg-zinc-800 ${
         active ? "bg-zinc-800 text-white" : "text-zinc-400"
       }`}
     >
@@ -410,8 +423,8 @@ export function RichTextEditor({
   }
 
   return (
-    <div className="rounded-md border border-zinc-800 bg-zinc-900">
-      <div className="flex flex-wrap items-center gap-0.5 border-b border-zinc-800 px-2 py-1.5">
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-md border border-zinc-800 bg-zinc-900">
+      <div className="flex shrink-0 flex-wrap items-center gap-0.5 border-b border-zinc-800 px-2 py-1.5">
         <Btn
           title="Bold"
           onClick={() => editor.chain().focus().toggleBold().run()}
@@ -478,36 +491,52 @@ export function RichTextEditor({
 
         <div className="mx-1 h-4 w-px bg-zinc-800" />
 
-        <Btn title="Insert image" onClick={insertImage}>
-          <ImagePlus className="h-4 w-4" />
-        </Btn>
-        <Btn title="Insert X / Twitter embed" onClick={() => insertEmbed("x")}>
-          <Twitter className="h-4 w-4" />
-        </Btn>
-        <Btn
-          title="Insert Instagram embed"
-          onClick={() => insertEmbed("instagram")}
-        >
-          <Instagram className="h-4 w-4" />
-        </Btn>
-        <Btn
-          title="Insert YouTube embed"
-          onClick={() => insertEmbed("youtube")}
-        >
-          <Youtube className="h-4 w-4" />
-        </Btn>
-
-        <div className="mx-1 h-4 w-px bg-zinc-800" />
-
         <Btn title="Undo" onClick={() => editor.chain().focus().undo().run()}>
           <Undo className="h-4 w-4" />
         </Btn>
         <Btn title="Redo" onClick={() => editor.chain().focus().redo().run()}>
           <Redo className="h-4 w-4" />
         </Btn>
+
+        <div className="ml-auto flex flex-wrap items-center gap-1 pt-1 sm:pt-0">
+          <button
+            type="button"
+            onClick={insertImage}
+            className="inline-flex items-center gap-1 rounded-md border border-zinc-700 bg-zinc-800/80 px-2 py-1 text-[11px] font-medium text-zinc-200 transition-colors hover:bg-zinc-700 hover:text-white"
+          >
+            <ImagePlus className="h-3.5 w-3.5" />
+            <span>Image</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => insertEmbed("x")}
+            className="inline-flex items-center gap-1 rounded-md border border-zinc-700 bg-zinc-800/80 px-2 py-1 text-[11px] font-medium text-zinc-200 transition-colors hover:bg-zinc-700 hover:text-white"
+          >
+            <Twitter className="h-3.5 w-3.5" />
+            <span>X</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => insertEmbed("instagram")}
+            className="inline-flex items-center gap-1 rounded-md border border-zinc-700 bg-zinc-800/80 px-2 py-1 text-[11px] font-medium text-zinc-200 transition-colors hover:bg-zinc-700 hover:text-white"
+          >
+            <Instagram className="h-3.5 w-3.5" />
+            <span>IG</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => insertEmbed("youtube")}
+            className="inline-flex items-center gap-1 rounded-md border border-zinc-700 bg-zinc-800/80 px-2 py-1 text-[11px] font-medium text-zinc-200 transition-colors hover:bg-zinc-700 hover:text-white"
+          >
+            <Youtube className="h-3.5 w-3.5" />
+            <span>YouTube</span>
+          </button>
+        </div>
       </div>
 
-      <EditorContent editor={editor} />
+      <div className="min-h-0 flex-1 overflow-y-auto">
+        <EditorContent editor={editor} className="h-full" />
+      </div>
     </div>
   );
 }

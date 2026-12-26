@@ -79,6 +79,7 @@ export default function CreateNewArticle() {
     if (!file.type.startsWith("image/")) return;
     const reader = new FileReader();
     reader.onload = () => {
+      // Data URL for now — swap for your S3 / R2 / Vercel Blob upload URL before heavy prod use.
       setImage(reader.result as string);
     };
     reader.readAsDataURL(file);
@@ -168,9 +169,9 @@ export default function CreateNewArticle() {
   }
 
   return (
-    <div className="relative bg-zinc-950 text-zinc-100">
-      <div className="relative z-10 max-w-6xl px-4 sm:px-8">
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
+    <div className="relative bg-zinc-950 text-zinc-100 lg:flex lg:h-[calc(100dvh-5rem)] lg:flex-col lg:overflow-hidden">
+      <div className="relative z-10 flex min-h-0 w-full max-w-6xl flex-1 flex-col px-4 sm:px-8">
+        <div className="mb-5 flex shrink-0 flex-wrap items-center justify-between gap-4">
           <div>
             <h1 className="text-2xl font-semibold tracking-tight text-white">
               {articleId ? "Edit article" : "New article"}
@@ -224,23 +225,23 @@ export default function CreateNewArticle() {
         </div>
 
         {error && (
-          <div className="mb-6 flex items-center gap-2 rounded-md border border-red-900/50 bg-red-950/50 px-4 py-3 text-sm text-red-400">
+          <div className="mb-4 flex shrink-0 items-center gap-2 rounded-md border border-red-900/50 bg-red-950/50 px-4 py-3 text-sm text-red-400">
             <AlertCircle className="h-4 w-4 shrink-0" />
             <span>{error}</span>
           </div>
         )}
         {success && (
-          <div className="mb-6 flex items-center gap-2 rounded-md border border-emerald-900/50 bg-emerald-950/40 px-4 py-3 text-sm text-emerald-400">
+          <div className="mb-4 flex shrink-0 items-center gap-2 rounded-md border border-emerald-900/50 bg-emerald-950/40 px-4 py-3 text-sm text-emerald-400">
             <CheckCircle2 className="h-4 w-4 shrink-0" />
             <span>{success}</span>
           </div>
         )}
 
-        <div className="grid grid-cols-1 gap-10 lg:grid-cols-5">
-          {/* LEFT: FIELDS */}
-          <div className="space-y-6 lg:col-span-3">
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-              <div className="space-y-2">
+        <div className="grid min-h-0 flex-1 grid-cols-1 gap-8 lg:grid-cols-5 lg:gap-10">
+          {/* LEFT: FIELDS (pinned) + CONTENT (scrollable) */}
+          <div className="flex min-h-0 flex-col gap-5 lg:col-span-3">
+            <div className="grid shrink-0 grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
                 <Label htmlFor="title" className="text-zinc-400">
                   Title
                 </Label>
@@ -256,7 +257,7 @@ export default function CreateNewArticle() {
                 />
               </div>
 
-              <div className="space-y-2">
+              <div className="space-y-1.5">
                 <Label htmlFor="slug" className="text-zinc-400">
                   Slug
                 </Label>
@@ -272,8 +273,8 @@ export default function CreateNewArticle() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-              <div className="space-y-2">
+            <div className="grid shrink-0 grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="space-y-1.5">
                 <Label className="text-zinc-400">League</Label>
                 <Select
                   value={league}
@@ -294,7 +295,7 @@ export default function CreateNewArticle() {
                 </Select>
               </div>
 
-              <div className="space-y-2">
+              <div className="space-y-1.5">
                 <Label className="text-zinc-400">Read minutes (auto)</Label>
                 <div className="flex h-9 items-center gap-2 rounded-md border border-zinc-800 bg-zinc-900/60 px-3 text-sm text-zinc-300">
                   <Clock className="h-4 w-4 text-zinc-500" />
@@ -303,7 +304,7 @@ export default function CreateNewArticle() {
               </div>
             </div>
 
-            <div className="space-y-2">
+            <div className="shrink-0 space-y-1.5">
               <Label htmlFor="excerpt" className="text-zinc-400">
                 Excerpt
               </Label>
@@ -316,18 +317,17 @@ export default function CreateNewArticle() {
               />
             </div>
 
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
+            <div className="flex min-h-[300px] flex-1 flex-col space-y-1.5 lg:min-h-0">
+              <div className="flex shrink-0 items-center justify-between">
                 <Label className="text-zinc-400">Content</Label>
                 <span className="text-[11px] text-zinc-500">
-                  Use toolbar icons to insert images, X, IG &amp; YouTube
-                  anywhere
+                  Insert images, X, IG &amp; YouTube right at your cursor
                 </span>
               </div>
               <RichTextEditor value={content} onChange={setContent} />
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex shrink-0 items-center gap-2 pb-1">
               <Checkbox
                 id="featured"
                 checked={featured}
@@ -340,15 +340,18 @@ export default function CreateNewArticle() {
             </div>
           </div>
 
-          {/* RIGHT: MEDIA / PREVIEW TABS */}
-          <div className="lg:col-span-2 lg:sticky lg:top-6 lg:self-start">
-            <Tabs defaultValue="media">
-              <TabsList className="border border-zinc-800 bg-zinc-900">
+          {/* RIGHT: MEDIA / PREVIEW TABS (independently scrollable) */}
+          <div className="flex min-h-0 flex-col lg:col-span-2">
+            <Tabs defaultValue="media" className="flex min-h-0 flex-1 flex-col">
+              <TabsList className="w-fit shrink-0 border border-zinc-800 bg-zinc-900">
                 <TabsTrigger value="media">Media</TabsTrigger>
                 <TabsTrigger value="preview">Preview</TabsTrigger>
               </TabsList>
 
-              <TabsContent value="media" className="mt-4 space-y-5">
+              <TabsContent
+                value="media"
+                className="mt-4 min-h-0 flex-1 space-y-5 overflow-y-auto pr-1"
+              >
                 <div>
                   <Label className="mb-2 block text-zinc-400">
                     Cover image
@@ -429,27 +432,28 @@ export default function CreateNewArticle() {
                 </div>
               </TabsContent>
 
-              <TabsContent value="preview" className="mt-4">
-                <div className="max-h-[75vh] overflow-y-auto rounded-lg border border-zinc-800 bg-background">
-                  <TrueArticleRenderer
-                    article={{
-                      title: title.trim() || "Untitled article",
-                      excerpt: excerpt.trim(),
-                      league,
-                      readMinutes,
-                      image: image.trim() || null,
-                      imageCaption: imageCaption.trim() || null,
-                      publishedAt: null,
-                      createdAt: new Date().toISOString(),
-                      content,
-                      author: {
-                        id: "preview",
-                        name: "Author",
-                        image: null,
-                      },
-                    }}
-                  />
-                </div>
+              <TabsContent
+                value="preview"
+                className="mt-4 min-h-0 flex-1 overflow-y-auto rounded-lg border border-zinc-800 bg-background"
+              >
+                <TrueArticleRenderer
+                  article={{
+                    title: title.trim() || "Untitled article",
+                    excerpt: excerpt.trim(),
+                    league,
+                    readMinutes,
+                    image: image.trim() || null,
+                    imageCaption: imageCaption.trim() || null,
+                    publishedAt: null,
+                    createdAt: new Date().toISOString(),
+                    content,
+                    author: {
+                      id: "preview",
+                      name: "Author",
+                      image: null,
+                    },
+                  }}
+                />
               </TabsContent>
             </Tabs>
           </div>
