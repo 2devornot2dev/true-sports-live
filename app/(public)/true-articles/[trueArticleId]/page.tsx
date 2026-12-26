@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
-import type { ArticleBlock } from "@/lib/true-articles";
+import { EMPTY_DOC, type TiptapDoc } from "@/lib/true-articles";
 import { TrueArticleRenderer } from "@/components/articles/true-articles/true-article-renderer";
 
 interface Params {
@@ -67,9 +67,11 @@ export default async function TrueArticleDynamicRoute({ params }: Params) {
     notFound();
   }
 
-  const content = Array.isArray(article.content)
-    ? (article.content as unknown as ArticleBlock[])
-    : [];
+  const rawContent = article.content as unknown as TiptapDoc | null;
+  const content: TiptapDoc =
+    rawContent && rawContent.type === "doc" && Array.isArray(rawContent.content)
+      ? rawContent
+      : EMPTY_DOC;
 
   return (
     <main className="min-h-screen bg-background">

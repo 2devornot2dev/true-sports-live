@@ -1,5 +1,5 @@
-import { TrueArticleCreator } from "@/components/articles/true-articles/true-article-creator";
+import CreateNewArticle from "@/components/admin/articles/create-article-page";
 
 export default function Page() {
-  return <TrueArticleCreator />;
+  return <CreateNewArticle />;
 }
