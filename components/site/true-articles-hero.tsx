@@ -233,19 +233,19 @@ export function TrueArticlesHero({
 
             {/* BOTTOM EDITORIAL LOCKUP */}
             <div className="relative z-10 px-5 pb-6 sm:px-8 sm:pb-7">
-              {/* Headline + Excerpt tight together */}
-              <div className="max-w-2xl">
+             {/* Headline + Excerpt tight together */}
+              <div className="max-w-3xl">
                 <Link
                   href={`/true-articles/${active.slug}`}
                   className="group block"
                 >
-                  <h1 className="text-balance font-display text-3xl font-black uppercase leading-[1.03] tracking-tight text-white transition-colors group-hover:text-primary sm:text-4xl lg:text-[46px]">
+                  <h1 className="line-clamp-3 text-balance font-display text-xl font-black uppercase leading-[1.08] tracking-tight text-white transition-colors group-hover:text-primary sm:text-2xl lg:text-3xl">
                     {active.title}
                   </h1>
                 </Link>
 
                 {active.excerpt && (
-                  <p className="mt-2.5 line-clamp-2 text-pretty text-sm leading-relaxed text-zinc-300 sm:text-base">
+                  <p className="mt-2 max-w-2xl line-clamp-2 text-pretty text-xs leading-relaxed text-zinc-300 sm:text-sm">
                     {active.excerpt}
                   </p>
                 )}
