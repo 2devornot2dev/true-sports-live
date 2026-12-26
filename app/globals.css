@@ -196,3 +196,58 @@
 .animate-marquee:hover {
   animation-play-state: paused;
 }
+/* True Articles Hero Background Shimmer */
+.true-bg-shimmer {
+  position: absolute;
+  inset: -24px;
+  background: url("/images/true-bg.jpg") center / cover no-repeat;
+  animation: true-bg-drift 36s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+.true-bg-shimmer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: inherit;
+  filter: brightness(2.6) contrast(1.2);
+  opacity: 0;
+  animation: true-bg-shimmer-pulse 7s cubic-bezier(0.45, 0, 0.25, 1) infinite;
+  will-change: opacity;
+}
+
+@keyframes true-bg-shimmer-pulse {
+  0%,
+  100% {
+    opacity: 0;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@keyframes true-bg-drift {
+  from {
+    transform: translate3d(-10px, -6px, 0) scale(1.04);
+  }
+  to {
+    transform: translate3d(10px, 6px, 0) scale(1.04);
+  }
+}
+
+@keyframes heroSlowZoom {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.08);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .true-bg-shimmer,
+  .true-bg-shimmer::after {
+    animation: none;
+  }
+}
