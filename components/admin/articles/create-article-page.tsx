@@ -55,6 +55,7 @@ export default function CreateNewArticle() {
 
   const [articleId, setArticleId] = useState<string | null>(null);
   const [previewId, setPreviewId] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState("media");
   const [dragActive, setDragActive] = useState(false);
 
   const [title, setTitle] = useState("");
@@ -76,6 +77,7 @@ export default function CreateNewArticle() {
 
   const readMinutes = calculateReadMinutes(content);
   const isBusy = savingStatus !== null || previewing;
+  const previewUrl = previewId ? `/admin/articles/${previewId}` : null;
 
   const handleCoverFile = useCallback((file: File) => {
     if (!file.type.startsWith("image/")) return;
@@ -114,20 +116,34 @@ export default function CreateNewArticle() {
     setError(null);
     setSuccess(null);
 
+    // Open blank tab synchronously inside click handler so popup blockers don't kill it after await
+    const previewWindow = window.open("", "_blank");
+
     try {
       setPreviewing(true);
-      const result = await saveArticlePreview(buildPayload("DRAFT"), previewId);
+      const payload = buildPayload("DRAFT");
+      setContent(payload.content);
+
+      const result = await saveArticlePreview(payload, previewId);
       if (!result.ok) {
         throw new Error(result.error);
       }
+
+      const url = `/admin/articles/${result.previewId}`;
       setPreviewId(result.previewId);
-      window.open(
-        `/articles/${result.previewId}`,
-        "_blank",
-        "noopener,noreferrer"
-      );
-      setSuccess("1-hour preview opened in a new tab.");
+
+      if (previewWindow && !previewWindow.closed) {
+        previewWindow.opener = null;
+        previewWindow.location.href = url;
+      } else {
+        window.open(url, "_blank", "noopener,noreferrer");
+      }
+
+      setSuccess("1-hour preview ready.");
     } catch (err) {
+      if (previewWindow && !previewWindow.closed) {
+        previewWindow.close();
+      }
       setError(err instanceof Error ? err.message : "Failed to open preview.");
     } finally {
       setPreviewing(false);
@@ -241,9 +257,22 @@ export default function CreateNewArticle() {
           </div>
         )}
         {success && (
-          <div className="mb-4 flex shrink-0 items-center gap-2 rounded-md border border-emerald-900/50 bg-emerald-950/40 px-4 py-3 text-sm text-emerald-400">
-            <CheckCircle2 className="h-4 w-4 shrink-0" />
-            <span>{success}</span>
+          <div className="mb-4 flex shrink-0 items-center justify-between gap-2 rounded-md border border-emerald-900/50 bg-emerald-950/40 px-4 py-3 text-sm text-emerald-400">
+            <div className="flex items-center gap-2">
+              <CheckCircle2 className="h-4 w-4 shrink-0" />
+              <span>{success}</span>
+            </div>
+            {previewUrl && (
+              <a
+                href={previewUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 underline underline-offset-2 hover:text-emerald-300"
+              >
+                Open preview
+                <ExternalLink className="h-3.5 w-3.5" />
+              </a>
+            )}
           </div>
         )}
 
@@ -356,7 +385,16 @@ export default function CreateNewArticle() {
 
           {/* RIGHT: MEDIA / PREVIEW TABS (independently scrollable) */}
           <div className="flex min-h-0 flex-col lg:col-span-2">
-            <Tabs defaultValue="media" className="flex min-h-0 flex-1 flex-col">
+            <Tabs
+              value={activeTab}
+              onValueChange={(nextTab) => {
+                if (nextTab === "preview") {
+                  setContent(getLatestContent());
+                }
+                setActiveTab(nextTab);
+              }}
+              className="flex min-h-0 flex-1 flex-col"
+            >
               <TabsList className="w-fit shrink-0 border border-zinc-800 bg-zinc-900">
                 <TabsTrigger value="media">Media</TabsTrigger>
                 <TabsTrigger value="preview">Preview</TabsTrigger>
@@ -448,7 +486,7 @@ export default function CreateNewArticle() {
 
               <TabsContent
                 value="preview"
-                className="mt-4 min-h-0 flex-1 overflow-y-auto rounded-lg border border-zinc-800 bg-background"
+                className="mt-4 min-h-0 flex-1 overflow-y-auto rounded-lg border border-zinc-800 bg-background text-foreground"
               >
                 <TrueArticleRenderer
                   article={{

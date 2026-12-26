@@ -25,7 +25,7 @@ export default async function ArticlePreviewPage({ params }: Params) {
 
   if (!article) {
     return (
-      <main className="mx-auto flex min-h-[60vh] max-w-xl flex-col items-center justify-center px-4 text-center">
+      <main className="mx-auto flex min-h-[60vh] max-w-xl flex-col items-center justify-center px-4 text-center text-foreground">
         <h1 className="text-2xl font-bold">Preview not found</h1>
         <p className="mt-2 text-sm text-muted-foreground">
           This preview expired after 1 hour or was deleted when the article was
@@ -42,7 +42,7 @@ export default async function ArticlePreviewPage({ params }: Params) {
   }
 
   return (
-    <main className="min-h-screen bg-background">
+    <main className="min-h-screen bg-background text-foreground">
       <div className="sticky top-0 z-50 border-b border-amber-500/30 bg-amber-500/15 px-4 py-2 text-center text-xs font-semibold uppercase tracking-wider text-amber-400 backdrop-blur">
         Preview Mode — Expires in 1 hour • Not Published
       </div>

@@ -35,12 +35,37 @@ export interface RenderableTrueArticle {
   imageCaption: string | null;
   publishedAt: string | Date | null;
   createdAt: string | Date;
-  content: TiptapDoc;
+  content: TiptapDoc | string;
   author: {
     id: string;
     name: string;
     image: string | null;
   };
+}
+
+function normalizeDoc(raw: TiptapDoc | string | null | undefined): TiptapDoc {
+  if (!raw) return { type: "doc", content: [] };
+
+  let current: unknown = raw;
+  for (let i = 0; i < 2; i++) {
+    if (typeof current === "string") {
+      try {
+        current = JSON.parse(current);
+      } catch {
+        return { type: "doc", content: [] };
+      }
+    }
+  }
+
+  if (
+    current &&
+    typeof current === "object" &&
+    Array.isArray((current as TiptapDoc).content)
+  ) {
+    return current as TiptapDoc;
+  }
+
+  return { type: "doc", content: [] };
 }
 
 function loadScript(src: string, onReady: () => void) {
@@ -271,7 +296,7 @@ function renderNodes(
         return (
           <blockquote
             key={key}
-            className="my-6 border-l-4 border-primary pl-5 py-1 italic text-lg"
+            className="my-6 border-l-4 border-primary py-1 pl-5 text-lg italic"
           >
             {renderNodes(node.content, key)}
           </blockquote>
@@ -306,6 +331,12 @@ function renderNodes(
         );
       }
 
+      case "youtube": {
+        const url = String(node.attrs?.src ?? node.attrs?.url ?? "").trim();
+        if (!url) return null;
+        return <YouTubeEmbed key={key} url={url} />;
+      }
+
       case "socialEmbed": {
         const platform = String(node.attrs?.platform ?? "x") as EmbedPlatform;
         const url = String(node.attrs?.url ?? "").trim();
@@ -324,13 +355,15 @@ function renderNodes(
   });
 }
 
-function formatDate(value: string | Date) {
+function formatDate(value: string | Date | null | undefined) {
+  const date = value ? new Date(value) : new Date();
+  const safeDate = Number.isNaN(date.getTime()) ? new Date() : date;
   return new Intl.DateTimeFormat("en-US", {
     month: "long",
     day: "numeric",
     year: "numeric",
     timeZone: "UTC",
-  }).format(new Date(value));
+  }).format(safeDate);
 }
 
 export function TrueArticleRenderer({
@@ -339,10 +372,12 @@ export function TrueArticleRenderer({
   article: RenderableTrueArticle;
 }) {
   const displayDate = formatDate(article.publishedAt ?? article.createdAt);
-  const contentNodes = article.content?.content ?? [];
+  const doc = normalizeDoc(article.content);
+  const contentNodes = doc.content ?? [];
+  const authorName = article.author?.name || "Author";
 
   return (
-    <article className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
+    <article className="mx-auto max-w-3xl px-4 py-10 text-foreground sm:px-6">
       <header className="space-y-4">
         <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
           <Badge variant="secondary" className="font-semibold">
@@ -359,23 +394,23 @@ export function TrueArticleRenderer({
           {article.title}
         </h1>
 
-        <p className="text-lg text-muted-foreground leading-relaxed">
+        <p className="text-lg leading-relaxed text-muted-foreground">
           {article.excerpt}
         </p>
 
         <div className="flex items-center gap-2.5 pt-2">
-          {article.author.image ? (
+          {article.author?.image ? (
             <img
               src={article.author.image}
-              alt={article.author.name}
+              alt={authorName}
               className="h-9 w-9 rounded-full object-cover"
             />
           ) : (
             <span className="flex h-9 w-9 items-center justify-center rounded-full bg-muted text-sm font-semibold">
-              {article.author.name.charAt(0).toUpperCase()}
+              {authorName.charAt(0).toUpperCase()}
             </span>
           )}
-          <span className="text-sm font-semibold">{article.author.name}</span>
+          <span className="text-sm font-semibold">{authorName}</span>
         </div>
       </header>
 
@@ -384,7 +419,7 @@ export function TrueArticleRenderer({
           <img
             src={article.image}
             alt={article.imageCaption || article.title}
-            className="block w-full rounded-xl object-cover max-h-[520px]"
+            className="block max-h-[520px] w-full rounded-xl object-cover"
           />
           {article.imageCaption && (
             <figcaption className="mt-2 text-xs text-muted-foreground">

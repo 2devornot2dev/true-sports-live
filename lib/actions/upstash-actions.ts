@@ -43,11 +43,27 @@ export async function saveArticlePreview(
   };
 
   try {
+    const serializedBytes = Buffer.byteLength(JSON.stringify(data), "utf8");
+    if (serializedBytes > 950_000) {
+      return {
+        ok: false,
+        error: `Preview payload is ${(serializedBytes / 1024 / 1024).toFixed(
+          2
+        )} MB (Upstash 1 MB limit). Use smaller images or paste image URLs.`,
+      };
+    }
+
     await redis.set(previewKey(previewId), data, { ex: PREVIEW_TTL_SECONDS });
     return { ok: true, previewId };
   } catch (err) {
     console.error("saveArticlePreview error:", err);
-    return { ok: false, error: "Failed to create preview." };
+    return {
+      ok: false,
+      error:
+        err instanceof Error
+          ? `Failed to create preview: ${err.message}`
+          : "Failed to create preview.",
+    };
   }
 }
 
@@ -60,7 +76,14 @@ export async function getArticlePreview(
   }
 
   try {
-    return await redis.get<RenderableTrueArticle>(previewKey(previewId));
+    const raw = await redis.get<RenderableTrueArticle | string>(
+      previewKey(previewId)
+    );
+    if (!raw) return null;
+
+    return typeof raw === "string"
+      ? (JSON.parse(raw) as RenderableTrueArticle)
+      : raw;
   } catch (err) {
     console.error("getArticlePreview error:", err);
     return null;

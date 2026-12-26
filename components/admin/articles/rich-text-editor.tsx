@@ -43,6 +43,63 @@ function cloneDoc(doc: unknown): TiptapDoc {
   return JSON.parse(JSON.stringify(doc)) as TiptapDoc;
 }
 
+function fileToCompressedDataUrl(
+  file: File,
+  maxWidth = 1400,
+  quality = 0.8
+): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Failed to read file"));
+    reader.onload = () => {
+      if (typeof reader.result !== "string") {
+        reject(new Error("Invalid file result"));
+        return;
+      }
+
+      // Skip canvas re-encoding for GIFs/SVGs
+      if (file.type === "image/gif" || file.type === "image/svg+xml") {
+        resolve(reader.result);
+        return;
+      }
+
+      const img = new window.Image();
+      img.onload = () => {
+        const scale = img.width > maxWidth ? maxWidth / img.width : 1;
+        const width = Math.round(img.width * scale);
+        const height = Math.round(img.height * scale);
+
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          resolve(reader.result as string);
+          return;
+        }
+
+        ctx.drawImage(img, 0, 0, width, height);
+        const webp = canvas.toDataURL("image/webp", quality);
+        resolve(
+          webp.startsWith("data:image/webp")
+            ? webp
+            : canvas.toDataURL("image/jpeg", quality)
+        );
+      };
+      img.onerror = () => resolve(reader.result as string);
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function shouldStopNodeViewEvent({ event }: { event: Event }) {
+  const target = event.target as HTMLElement | null;
+  if (!target) return false;
+  if (target.closest("[data-drag-handle]")) return false;
+  return Boolean(target.closest("input, textarea, button, label, select"));
+}
+
 function ArticleImageNodeView({
   node,
   updateAttributes,
@@ -56,16 +113,14 @@ function ArticleImageNodeView({
   const caption = String(node.attrs.caption ?? "");
   const credit = String(node.attrs.credit ?? "");
 
-  function handleFile(file: File) {
+  async function handleFile(file: File) {
     if (!file.type.startsWith("image/")) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        // Data URL for now — swap for your S3 / R2 / Vercel Blob upload URL before heavy prod use.
-        updateAttributes({ src: reader.result });
-      }
-    };
-    reader.readAsDataURL(file);
+    try {
+      const dataUrl = await fileToCompressedDataUrl(file);
+      updateAttributes({ src: dataUrl });
+    } catch {
+      // ignore failed read
+    }
   }
 
   return (
@@ -116,7 +171,7 @@ function ArticleImageNodeView({
             e.stopPropagation();
             setDragActive(false);
             const file = e.dataTransfer.files?.[0];
-            if (file) handleFile(file);
+            if (file) void handleFile(file);
           }}
           className={`relative mb-2 overflow-hidden rounded-md border-2 border-dashed transition-colors ${
             dragActive
@@ -152,7 +207,7 @@ function ArticleImageNodeView({
                 className="hidden"
                 onChange={(e) => {
                   const file = e.target.files?.[0];
-                  if (file) handleFile(file);
+                  if (file) void handleFile(file);
                 }}
               />
             </label>
@@ -243,7 +298,9 @@ const ArticleImageNode = Node.create({
   },
 
   addNodeView() {
-    return ReactNodeViewRenderer(ArticleImageNodeView);
+    return ReactNodeViewRenderer(ArticleImageNodeView, {
+      stopEvent: shouldStopNodeViewEvent,
+    });
   },
 });
 
@@ -368,7 +425,9 @@ const SocialEmbedNode = Node.create({
   },
 
   addNodeView() {
-    return ReactNodeViewRenderer(SocialEmbedNodeView);
+    return ReactNodeViewRenderer(SocialEmbedNodeView, {
+      stopEvent: shouldStopNodeViewEvent,
+    });
   },
 });
 
@@ -407,23 +466,22 @@ export function RichTextEditor({
         if (!file) return false;
 
         event.preventDefault();
-        const reader = new FileReader();
-        reader.onload = () => {
-          if (typeof reader.result !== "string") return;
-          const nodeType = view.state.schema.nodes.articleImage;
-          if (!nodeType) return;
-          const imageNode = nodeType.create({
-            src: reader.result,
-            alt: "",
-            caption: "",
-            credit: "",
-          });
-          const paragraph = view.state.schema.nodes.paragraph.create();
-          const tr = view.state.tr.replaceSelectionWith(imageNode);
-          tr.insert(tr.selection.to, paragraph);
-          view.dispatch(tr);
-        };
-        reader.readAsDataURL(file);
+        void fileToCompressedDataUrl(file)
+          .then((dataUrl) => {
+            const nodeType = view.state.schema.nodes.articleImage;
+            if (!nodeType) return;
+            const imageNode = nodeType.create({
+              src: dataUrl,
+              alt: "",
+              caption: "",
+              credit: "",
+            });
+            const paragraph = view.state.schema.nodes.paragraph.create();
+            const tr = view.state.tr.replaceSelectionWith(imageNode);
+            tr.insert(tr.selection.to, paragraph);
+            view.dispatch(tr);
+          })
+          .catch(() => {});
         return true;
       },
       handleDrop(view, event, _slice, moved) {
@@ -438,22 +496,21 @@ export function RichTextEditor({
         });
         const insertPos = coords?.pos ?? view.state.selection.to;
 
-        const reader = new FileReader();
-        reader.onload = () => {
-          if (typeof reader.result !== "string") return;
-          const nodeType = view.state.schema.nodes.articleImage;
-          if (!nodeType) return;
-          const imageNode = nodeType.create({
-            src: reader.result,
-            alt: "",
-            caption: "",
-            credit: "",
-          });
-          const paragraph = view.state.schema.nodes.paragraph.create();
-          const tr = view.state.tr.insert(insertPos, [imageNode, paragraph]);
-          view.dispatch(tr);
-        };
-        reader.readAsDataURL(file);
+        void fileToCompressedDataUrl(file)
+          .then((dataUrl) => {
+            const nodeType = view.state.schema.nodes.articleImage;
+            if (!nodeType) return;
+            const imageNode = nodeType.create({
+              src: dataUrl,
+              alt: "",
+              caption: "",
+              credit: "",
+            });
+            const paragraph = view.state.schema.nodes.paragraph.create();
+            const tr = view.state.tr.insert(insertPos, [imageNode, paragraph]);
+            view.dispatch(tr);
+          })
+          .catch(() => {});
         return true;
       },
     },
