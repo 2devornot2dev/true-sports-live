@@ -1,3 +1,4 @@
+import { unstable_cache } from "next/cache";
 import { ArticleFeed } from "@/components/site/article-feed";
 import { HeroFeature } from "@/components/site/hero-feature";
 import { Scoreboard } from "@/components/site/scoreboard";
@@ -9,12 +10,24 @@ import { getAllArticles } from "@/lib/actions/get-all-articles";
 import { getPublishedTrueArticles } from "@/lib/actions/true-article-actions";
 import { fetchAllScores } from "@/lib/sports-api";
 
-export const revalidate = 3600;
+export const dynamic = "force-dynamic";
+
+const getCachedScores = unstable_cache(
+  async () => fetchAllScores(),
+  ["home-scores"],
+  { revalidate: 3600 }
+);
+
+const getCachedArticles = unstable_cache(
+  async () => getAllArticles(),
+  ["home-articles"],
+  { revalidate: 3600 }
+);
 
 export default async function HomePage() {
   const [initialGames, articles, trueArticles] = await Promise.all([
-    fetchAllScores(),
-    getAllArticles(),
+    getCachedScores(),
+    getCachedArticles(),
     getPublishedTrueArticles(6),
   ]);
 
