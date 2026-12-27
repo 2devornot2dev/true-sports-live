@@ -11,6 +11,8 @@ import {
   type TiptapNode,
 } from "@/lib/true-articles";
 
+const DEFAULT_PHOTO_CREDIT = "True Media Studios";
+
 declare global {
   interface Window {
     twttr?: {
@@ -33,6 +35,7 @@ export interface RenderableTrueArticle {
   readMinutes: number;
   image: string | null;
   imageCaption: string | null;
+  imageCredit?: string | null;
   publishedAt: string | Date | null;
   createdAt: string | Date;
   content: TiptapDoc | string;
@@ -246,11 +249,7 @@ function renderNodes(
     switch (node.type) {
       case "paragraph":
         if (!node.content || node.content.length === 0) return null;
-        return (
-          <p key={key} className="leading-8">
-            {renderInline(node.content, key)}
-          </p>
-        );
+        return <p key={key}>{renderInline(node.content, key)}</p>;
 
       case "heading": {
         const level = Number(node.attrs?.level ?? 2);
@@ -310,7 +309,8 @@ function renderNodes(
         const src = String(node.attrs?.src ?? "").trim();
         const alt = String(node.attrs?.alt ?? "").trim();
         const caption = String(node.attrs?.caption ?? "").trim();
-        const credit = String(node.attrs?.credit ?? "").trim();
+        const credit =
+          String(node.attrs?.credit ?? "").trim() || DEFAULT_PHOTO_CREDIT;
         if (!src) return null;
 
         return (
@@ -320,13 +320,9 @@ function renderNodes(
               alt={alt || caption || "Article image"}
               className="block h-auto w-full rounded-xl object-cover"
             />
-            {(caption || credit) && (
-              <figcaption className="mt-2 text-xs text-muted-foreground">
-                {caption}
-                {caption && credit ? " · " : ""}
-                {credit ? `Photo: ${credit}` : ""}
-              </figcaption>
-            )}
+            <figcaption className="mt-2 text-xs text-muted-foreground">
+              {caption ? `${caption} · ` : ""}Photo: {credit}
+            </figcaption>
           </figure>
         );
       }
@@ -375,6 +371,8 @@ export function TrueArticleRenderer({
   const doc = normalizeDoc(article.content);
   const contentNodes = doc.content ?? [];
   const authorName = article.author?.name || "Author";
+  const heroCaption = article.imageCaption?.trim() || "";
+  const heroCredit = article.imageCredit?.trim() || DEFAULT_PHOTO_CREDIT;
 
   return (
     <article className="mx-auto max-w-3xl px-4 py-10 text-foreground sm:px-6">
@@ -390,11 +388,11 @@ export function TrueArticleRenderer({
           </span>
         </div>
 
-        <h1 className="text-3xl font-extrabold tracking-tight leading-tight sm:text-4xl">
+        <h1 className="text-3xl font-extrabold tracking-tight leading-none sm:text-4xl">
           {article.title}
         </h1>
 
-        <p className="text-lg leading-relaxed text-muted-foreground">
+        <p className="text-lg text-muted-foreground leading-6">
           {article.excerpt}
         </p>
 
@@ -418,18 +416,18 @@ export function TrueArticleRenderer({
         <figure className="my-8">
           <img
             src={article.image}
-            alt={article.imageCaption || article.title}
+            alt={heroCaption || article.title}
             className="block max-h-[520px] w-full rounded-xl object-cover"
           />
-          {article.imageCaption && (
-            <figcaption className="mt-2 text-xs text-muted-foreground">
-              {article.imageCaption}
-            </figcaption>
-          )}
+          <figcaption className="mt-2 text-xs text-muted-foreground">
+            {heroCaption ? `${heroCaption} · ` : ""}Photo: {heroCredit}
+          </figcaption>
         </figure>
       )}
 
-      <div className="space-y-5 text-[17px]">{renderNodes(contentNodes)}</div>
+      <div className="space-y-5 text-[17px] leading-6 p-0 sm:p-2 bg-slate-100/5 rounded-sm">
+        {renderNodes(contentNodes)}
+      </div>
     </article>
   );
 }
