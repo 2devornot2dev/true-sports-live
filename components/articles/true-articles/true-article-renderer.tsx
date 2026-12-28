@@ -73,7 +73,7 @@ function normalizeDoc(raw: TiptapDoc | string | null | undefined): TiptapDoc {
 
 function loadScript(src: string, onReady: () => void) {
   const existing = document.querySelector<HTMLScriptElement>(
-    `script[src="${src}"]`
+    `script[src="${src}"]`,
   );
 
   if (existing) {
@@ -239,7 +239,7 @@ function renderInline(nodes: TiptapNode[] | undefined, keyPrefix: string) {
 
 function renderNodes(
   nodes: TiptapNode[] | undefined,
-  keyPrefix = "n"
+  keyPrefix = "n",
 ): ReactNode {
   if (!nodes) return null;
 
@@ -309,8 +309,7 @@ function renderNodes(
         const src = String(node.attrs?.src ?? "").trim();
         const alt = String(node.attrs?.alt ?? "").trim();
         const caption = String(node.attrs?.caption ?? "").trim();
-        const credit =
-          String(node.attrs?.credit ?? "").trim();
+        const credit = String(node.attrs?.credit ?? "").trim();
         if (!src) return null;
 
         return (
@@ -420,7 +419,7 @@ export function TrueArticleRenderer({
             className="block max-h-[520px] w-full rounded-xl object-cover"
           />
           <figcaption className="mt-2 text-xs text-muted-foreground">
-            {heroCaption ? `${heroCaption} · ` : ""}Photo: {heroCredit}
+            {heroCaption ? `${heroCaption} · ` : ""}
           </figcaption>
         </figure>
       )}
