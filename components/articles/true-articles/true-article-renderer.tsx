@@ -420,9 +420,13 @@ export function TrueArticleRenderer({
             alt={heroCaption || article.title}
             className="block max-h-[520px] w-full rounded-xl object-cover"
           />
-          <figcaption className="mt-2 text-xs text-muted-foreground">
-            {heroCaption ? `${heroCaption} · ` : ""}
-          </figcaption>
+          {(heroCaption || heroCredit) && (
+            <figcaption className="mt-2 text-xs text-muted-foreground">
+              {heroCaption}
+              {heroCaption && heroCredit ? " · " : ""}
+              {heroCredit}
+            </figcaption>
+          )}
         </figure>
       )}
 
