@@ -159,20 +159,30 @@ export function TrueArticlesHero({
       aria-label="True Articles"
       className="relative w-full overflow-hidden bg-background py-0 md:py-7 lg:py-9"
     >
-    {/* Full-width TS shimmer background (desktop/tablet only) + deep bg-background edge fades */}
+      {/* Full-width TS shimmer background (desktop/tablet only) + dark outer edge fades */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 hidden overflow-hidden md:block"
       >
-        <div className="true-bg-shimmer" />
-        {/* Top edge: solid app bg -> transparent */}
-        <div className="absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-background from-10% via-background/80 to-transparent" />
-        {/* Bottom edge: solid app bg -> transparent */}
-        <div className="absolute inset-x-0 bottom-0 h-32 bg-gradient-to-t from-background from-10% via-background/80 to-transparent" />
-        {/* Deep left edge: solid app bg -> dark -> transparent */}
-        <div className="absolute inset-y-0 left-0 w-[28%] bg-gradient-to-r from-background from-15% via-background/85 via-55% to-transparent" />
-        {/* Deep right edge: solid app bg -> dark -> transparent */}
-        <div className="absolute inset-y-0 right-0 w-[28%] bg-gradient-to-l from-background from-15% via-background/85 via-55% to-transparent" />
+        <div className="true-bg-shimmer">
+          <img
+            src="/images/true-bg.jpg"
+            alt=""
+            className="h-full w-full object-cover object-center"
+          />
+          <img
+            src="/images/true-bg.jpg"
+            alt=""
+            className="true-bg-shimmer-overlay h-full w-full object-cover object-center"
+          />
+        </div>
+
+        {/* Top & bottom edges: solid app bg -> transparent */}
+        <div className="absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-background via-background/60 to-transparent" />
+        <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-background via-background/60 to-transparent" />
+        {/* Outer left & right edges: solid app bg -> transparent (leaves TS wings visible) */}
+        <div className="absolute inset-y-0 left-0 w-[13%] bg-gradient-to-r from-background via-background/70 to-transparent" />
+        <div className="absolute inset-y-0 right-0 w-[13%] bg-gradient-to-l from-background via-background/70 to-transparent" />
       </div>
 
       {/* Centered hero container (full-width edge-to-edge on mobile) */}
@@ -233,7 +243,7 @@ export function TrueArticlesHero({
 
             {/* BOTTOM EDITORIAL LOCKUP */}
             <div className="relative z-10 px-5 pb-6 sm:px-8 sm:pb-7">
-             {/* Headline + Excerpt tight together */}
+              {/* Headline + Excerpt tight together */}
               <div className="max-w-3xl">
                 <Link
                   href={`/true-articles/${active.slug}`}
