@@ -200,16 +200,13 @@
 .true-bg-shimmer {
   position: absolute;
   inset: -24px;
-  background: url("/images/true-bg.jpg") center / cover no-repeat;
   animation: true-bg-drift 36s ease-in-out infinite alternate;
   will-change: transform;
 }
 
-.true-bg-shimmer::after {
-  content: "";
+.true-bg-shimmer-overlay {
   position: absolute;
   inset: 0;
-  background: inherit;
   filter: brightness(2.6) contrast(1.2);
   opacity: 0;
   animation: true-bg-shimmer-pulse 7s cubic-bezier(0.45, 0, 0.25, 1) infinite;
@@ -247,7 +244,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .true-bg-shimmer,
-  .true-bg-shimmer::after {
+  .true-bg-shimmer-overlay {
     animation: none;
   }
 }
