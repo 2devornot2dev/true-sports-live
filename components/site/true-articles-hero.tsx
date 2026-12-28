@@ -159,7 +159,7 @@ export function TrueArticlesHero({
       aria-label="True Articles"
       className="relative w-full overflow-hidden bg-background py-0 md:py-7 lg:py-9"
     >
-      {/* Full-width TS shimmer background (desktop/tablet only) + dark outer edge fades */}
+      {/* Full-width TS shimmer background (desktop/tablet only) + deeper edge fades */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 hidden overflow-hidden md:block"
@@ -177,12 +177,12 @@ export function TrueArticlesHero({
           />
         </div>
 
-        {/* Top & bottom edges: solid app bg -> transparent */}
-        <div className="absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-background via-background/60 to-transparent" />
-        <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-background via-background/60 to-transparent" />
-        {/* Outer left & right edges: solid app bg -> transparent (leaves TS wings visible) */}
-        <div className="absolute inset-y-0 left-0 w-[13%] bg-gradient-to-r from-background via-background/70 to-transparent" />
-        <div className="absolute inset-y-0 right-0 w-[13%] bg-gradient-to-l from-background via-background/70 to-transparent" />
+        {/* Top & bottom edges: deeper solid app bg -> transparent */}
+        <div className="absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-background from-15% via-background/75 to-transparent" />
+        <div className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-background from-15% via-background/75 to-transparent" />
+        {/* Left & right edges: deeper solid app bg -> transparent (keeps inner TS wings visible) */}
+        <div className="absolute inset-y-0 left-0 w-[22%] bg-gradient-to-r from-background from-15% via-background/80 via-50% to-transparent" />
+        <div className="absolute inset-y-0 right-0 w-[22%] bg-gradient-to-l from-background from-15% via-background/80 via-50% to-transparent" />
       </div>
 
       {/* Centered hero container (full-width edge-to-edge on mobile) */}
@@ -194,37 +194,53 @@ export function TrueArticlesHero({
         <div className="overflow-hidden rounded-none bg-background md:rounded-xl md:shadow-2xl md:shadow-black/80">
           {/* MAIN IMAGE STAGE */}
           <div className="relative flex min-h-[380px] flex-col justify-between overflow-hidden sm:min-h-[440px] lg:min-h-[500px]">
-            {/* Clickable Slow Zooming Image */}
+            {/* Crossfading Clickable Slow-Zooming Images */}
             <Link
               href={`/true-articles/${active.slug}`}
               aria-label={active.title}
-              className="absolute inset-0 block"
+              className="absolute inset-0 block bg-zinc-950"
             >
-              {active.image ? (
-                <img
-                  key={active.id}
-                  src={active.image}
-                  alt={active.title}
-                  style={{
-                    animation: "heroSlowZoom 18s ease-in-out infinite",
-                    animationPlayState: isHovered ? "paused" : "running",
-                    willChange: "transform",
-                  }}
-                  className="h-full w-full object-cover object-center"
-                />
-              ) : (
-                <div className="h-full w-full bg-zinc-950" />
-              )}
+              {articles.map((article, idx) => {
+                const isSlideActive = idx === safeIndex;
+                return (
+                  <div
+                    key={article.id}
+                    aria-hidden={!isSlideActive}
+                    className={`absolute inset-0 transition-opacity duration-700 ease-in-out ${
+                      isSlideActive ? "z-[1] opacity-100" : "z-0 opacity-0"
+                    }`}
+                  >
+                    {article.image ? (
+                      <img
+                        src={article.image}
+                        alt={article.title}
+                        style={{
+                          animation: "heroSlowZoom 18s ease-in-out infinite",
+                          animationPlayState:
+                            isHovered || !isSlideActive ? "paused" : "running",
+                          willChange: "transform",
+                        }}
+                        className="h-full w-full object-cover object-center"
+                      />
+                    ) : (
+                      <div className="h-full w-full bg-zinc-950" />
+                    )}
+                  </div>
+                );
+              })}
             </Link>
 
             {/* Hard top gradient */}
-            <div className="pointer-events-none absolute inset-x-0 top-0 h-1/3 bg-gradient-to-b from-background via-background/70 to-transparent" />
+            <div className="pointer-events-none absolute inset-x-0 top-0 z-[2] h-1/3 bg-gradient-to-b from-background via-background/70 to-transparent" />
 
             {/* Rich bottom fade for clean editorial legibility */}
-            <div className="pointer-events-none absolute inset-x-0 bottom-0 h-3/5 bg-gradient-to-t from-background via-background/85 to-transparent" />
+            <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[2] h-3/5 bg-gradient-to-t from-background via-background/85 to-transparent" />
 
             {/* TOP ROW: League left + quiet Photo Caption/Credit right */}
-            <div className="pointer-events-none relative z-10 flex items-center justify-between gap-4 px-5 pt-5 sm:px-8 sm:pt-6">
+            <div
+              key={`top-${active.id}`}
+              className="hero-content-fade pointer-events-none relative z-10 flex items-center justify-between gap-4 px-5 pt-5 sm:px-8 sm:pt-6"
+            >
               <span
                 className={`rounded-sm px-2 py-0.5 font-display text-[11px] font-bold uppercase tracking-widest ${
                   leagueAccent(active.league) ||
@@ -242,7 +258,10 @@ export function TrueArticlesHero({
             </div>
 
             {/* BOTTOM EDITORIAL LOCKUP */}
-            <div className="relative z-10 px-5 pb-6 sm:px-8 sm:pb-7">
+            <div
+              key={`body-${active.id}`}
+              className="hero-content-fade relative z-10 px-5 pb-6 sm:px-8 sm:pb-7"
+            >
               {/* Headline + Excerpt tight together */}
               <div className="max-w-3xl">
                 <Link
