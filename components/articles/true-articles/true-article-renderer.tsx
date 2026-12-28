@@ -11,7 +11,7 @@ import {
   type TiptapNode,
 } from "@/lib/true-articles";
 
-const DEFAULT_PHOTO_CREDIT = "True Media Studios";
+// const DEFAULT_PHOTO_CREDIT = "True Media Studios";
 
 declare global {
   interface Window {
@@ -310,7 +310,7 @@ function renderNodes(
         const alt = String(node.attrs?.alt ?? "").trim();
         const caption = String(node.attrs?.caption ?? "").trim();
         const credit =
-          String(node.attrs?.credit ?? "").trim() || DEFAULT_PHOTO_CREDIT;
+          String(node.attrs?.credit ?? "").trim();
         if (!src) return null;
 
         return (
@@ -372,7 +372,7 @@ export function TrueArticleRenderer({
   const contentNodes = doc.content ?? [];
   const authorName = article.author?.name || "Author";
   const heroCaption = article.imageCaption?.trim() || "";
-  const heroCredit = article.imageCredit?.trim() || DEFAULT_PHOTO_CREDIT;
+  const heroCredit = article.imageCredit?.trim() || "";
 
   return (
     <article className="mx-auto max-w-3xl px-4 py-10 text-foreground sm:px-6">
