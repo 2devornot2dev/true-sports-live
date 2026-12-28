@@ -320,7 +320,9 @@ function renderNodes(
               className="block h-auto w-full rounded-xl object-cover"
             />
             <figcaption className="mt-2 text-xs text-muted-foreground">
-              {caption ? `${caption} · ` : ""} {credit}
+              {caption}
+              {caption && credit ? " · " : ""}
+              {credit}
             </figcaption>
           </figure>
         );
