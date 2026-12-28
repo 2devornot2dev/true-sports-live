@@ -279,3 +279,31 @@ export async function deleteTrueArticle(
     return { ok: false, error: "Failed to delete article." };
   }
 }
+
+export async function getTrueArticleById(id: string) {
+  const user = await requireAdmin();
+  if (!user) return null;
+
+  return prisma.trueArticle.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      slug: true,
+      league: true,
+      title: true,
+      excerpt: true,
+      content: true,
+      status: true,
+      featured: true,
+      readMinutes: true,
+      image: true,
+      imageCaption: true,
+      createdAt: true,
+      updatedAt: true,
+      publishedAt: true,
+      author: {
+        select: { id: true, name: true, image: true },
+      },
+    },
+  });
+}

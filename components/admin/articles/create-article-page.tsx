@@ -1,8 +1,10 @@
 "use client";
 
 import { useCallback, useRef, useState } from "react";
+import Link from "next/link";
 import {
   AlertCircle,
+  ArrowLeft,
   CheckCircle2,
   Clock,
   ExternalLink,
@@ -50,23 +52,126 @@ const LEAGUES: { value: League; label: string }[] = [
   { value: "SOCCER", label: "Soccer" },
 ];
 
-export default function CreateNewArticle() {
+export interface EditableTrueArticle {
+  id: string;
+  slug: string;
+  league: League;
+  title: string;
+  excerpt: string;
+  content: unknown;
+  status: "DRAFT" | "PUBLISHED" | "ARCHIVED";
+  featured: boolean;
+  readMinutes: number;
+  image: string | null;
+  imageCaption: string | null;
+  createdAt: Date | string;
+  publishedAt: Date | string | null;
+  author?: {
+    id: string;
+    name: string;
+    image: string | null;
+  } | null;
+}
+
+function normalizeInitialContent(raw: unknown): TiptapDoc {
+  if (!raw) return EMPTY_DOC;
+
+  let current = raw;
+  if (typeof current === "string") {
+    try {
+      current = JSON.parse(current);
+    } catch {
+      return EMPTY_DOC;
+    }
+  }
+
+  if (
+    current &&
+    typeof current === "object" &&
+    (current as TiptapDoc).type === "doc" &&
+    Array.isArray((current as TiptapDoc).content)
+  ) {
+    return current as TiptapDoc;
+  }
+
+  return EMPTY_DOC;
+}
+
+function compressCoverToDataUrl(
+  file: File,
+  maxWidth = 1400,
+  quality = 0.8
+): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Failed to read file"));
+    reader.onload = () => {
+      if (typeof reader.result !== "string") {
+        reject(new Error("Invalid file result"));
+        return;
+      }
+
+      if (file.type === "image/gif" || file.type === "image/svg+xml") {
+        resolve(reader.result);
+        return;
+      }
+
+      const img = new window.Image();
+      img.onload = () => {
+        const scale = img.width > maxWidth ? maxWidth / img.width : 1;
+        const width = Math.round(img.width * scale);
+        const height = Math.round(img.height * scale);
+
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          resolve(reader.result as string);
+          return;
+        }
+
+        ctx.drawImage(img, 0, 0, width, height);
+        resolve(canvas.toDataURL("image/jpeg", quality));
+      };
+      img.onerror = () => resolve(reader.result as string);
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+export default function CreateNewArticle({
+  initialArticle,
+}: {
+  initialArticle?: EditableTrueArticle | null;
+} = {}) {
   const getDocRef = useRef<(() => TiptapDoc) | null>(null);
 
-  const [articleId, setArticleId] = useState<string | null>(null);
+  const [articleId, setArticleId] = useState<string | null>(
+    initialArticle?.id ?? null
+  );
+  const [currentStatus, setCurrentStatus] = useState<
+    "DRAFT" | "PUBLISHED" | "ARCHIVED" | null
+  >(initialArticle?.status ?? null);
   const [previewId, setPreviewId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState("media");
   const [dragActive, setDragActive] = useState(false);
 
-  const [title, setTitle] = useState("");
-  const [slug, setSlug] = useState("");
-  const [slugEdited, setSlugEdited] = useState(false);
-  const [league, setLeague] = useState<League>("NBA");
-  const [excerpt, setExcerpt] = useState("");
-  const [content, setContent] = useState<TiptapDoc>(EMPTY_DOC);
-  const [image, setImage] = useState("");
-  const [imageCaption, setImageCaption] = useState("");
-  const [featured, setFeatured] = useState(false);
+  const [title, setTitle] = useState(initialArticle?.title ?? "");
+  const [slug, setSlug] = useState(initialArticle?.slug ?? "");
+  // Keep existing slug locked on edit unless explicitly edited
+  const [slugEdited, setSlugEdited] = useState(Boolean(initialArticle?.slug));
+  const [league, setLeague] = useState<League>(initialArticle?.league ?? "NBA");
+  const [excerpt, setExcerpt] = useState(initialArticle?.excerpt ?? "");
+  const [content, setContent] = useState<TiptapDoc>(() =>
+    normalizeInitialContent(initialArticle?.content)
+  );
+  const [image, setImage] = useState(initialArticle?.image ?? "");
+  const [imageCaption, setImageCaption] = useState(
+    initialArticle?.imageCaption ?? ""
+  );
+  const [featured, setFeatured] = useState(Boolean(initialArticle?.featured));
 
   const [savingStatus, setSavingStatus] = useState<
     "DRAFT" | "PUBLISHED" | null
@@ -81,14 +186,9 @@ export default function CreateNewArticle() {
 
   const handleCoverFile = useCallback((file: File) => {
     if (!file.type.startsWith("image/")) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        // Data URL for now — swap for your S3 / R2 / Vercel Blob upload URL before heavy prod use.
-        setImage(reader.result);
-      }
-    };
-    reader.readAsDataURL(file);
+    void compressCoverToDataUrl(file)
+      .then((dataUrl) => setImage(dataUrl))
+      .catch(() => setError("Failed to process cover image."));
   }, []);
 
   function getLatestContent(): TiptapDoc {
@@ -116,7 +216,6 @@ export default function CreateNewArticle() {
     setError(null);
     setSuccess(null);
 
-    // Open blank tab synchronously inside click handler so popup blockers don't kill it after await
     const previewWindow = window.open("", "_blank");
 
     try {
@@ -178,6 +277,7 @@ export default function CreateNewArticle() {
 
       setArticleId(result.id);
       setSlug(result.slug);
+      setCurrentStatus(status);
 
       if (status === "PUBLISHED" && previewId) {
         await deleteArticlePreview(previewId);
@@ -185,7 +285,11 @@ export default function CreateNewArticle() {
       }
 
       setSuccess(
-        status === "PUBLISHED" ? "Article published." : "Draft saved."
+        status === "PUBLISHED"
+          ? currentStatus === "PUBLISHED"
+            ? "Article updated."
+            : "Article published."
+          : "Draft saved."
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : "Something went wrong.");
@@ -199,11 +303,49 @@ export default function CreateNewArticle() {
       <div className="relative z-10 flex min-h-0 w-full max-w-6xl flex-1 flex-col px-4 sm:px-8">
         <div className="mb-5 flex shrink-0 flex-wrap items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-semibold tracking-tight text-white">
-              {articleId ? "Edit article" : "New article"}
-            </h1>
+            <div className="mb-1 flex items-center gap-3">
+              <Link
+                href="/admin/true-articles"
+                className="inline-flex items-center gap-1 text-xs font-medium text-zinc-400 transition-colors hover:text-white"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                Back to articles
+              </Link>
+
+              {currentStatus === "PUBLISHED" && slug && (
+                <Link
+                  href={`/true-articles/${slug}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-xs font-medium text-blue-400 transition-colors hover:text-blue-300"
+                >
+                  View live
+                  <ExternalLink className="h-3 w-3" />
+                </Link>
+              )}
+            </div>
+
+            <div className="flex items-center gap-2.5">
+              <h1 className="text-2xl font-semibold tracking-tight text-white">
+                {articleId ? "Edit article" : "New article"}
+              </h1>
+              {currentStatus && (
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                    currentStatus === "PUBLISHED"
+                      ? "bg-emerald-950/70 text-emerald-400 ring-1 ring-emerald-800/60"
+                      : "bg-zinc-900 text-zinc-400 ring-1 ring-zinc-700"
+                  }`}
+                >
+                  {currentStatus}
+                </span>
+              )}
+            </div>
+
             <p className="mt-1 text-sm text-zinc-500">
-              Drafts save privately until you publish them.
+              {currentStatus === "PUBLISHED"
+                ? "Changes go live as soon as you click Update live."
+                : "Drafts save privately until you publish them."}
             </p>
           </div>
 
@@ -245,7 +387,7 @@ export default function CreateNewArticle() {
               {savingStatus === "PUBLISHED" && (
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
               )}
-              Publish
+              {currentStatus === "PUBLISHED" ? "Update live" : "Publish"}
             </Button>
           </div>
         </div>
@@ -364,6 +506,7 @@ export default function CreateNewArticle() {
                 </span>
               </div>
               <RichTextEditor
+                key={initialArticle?.id ?? "new"}
                 value={content}
                 onChange={setContent}
                 getDocRef={getDocRef}
@@ -436,6 +579,7 @@ export default function CreateNewArticle() {
                         <button
                           type="button"
                           onClick={() => setImage("")}
+                          title="Replace cover image"
                           className="absolute top-2 right-2 rounded-full bg-black/70 p-1.5 text-zinc-300 hover:text-white"
                         >
                           <X className="h-3.5 w-3.5" />
@@ -496,10 +640,11 @@ export default function CreateNewArticle() {
                     readMinutes,
                     image: image.trim() || null,
                     imageCaption: imageCaption.trim() || null,
-                    publishedAt: null,
-                    createdAt: new Date().toISOString(),
+                    publishedAt: initialArticle?.publishedAt ?? null,
+                    createdAt:
+                      initialArticle?.createdAt ?? new Date().toISOString(),
                     content,
-                    author: {
+                    author: initialArticle?.author ?? {
                       id: "preview",
                       name: "Author",
                       image: null,
